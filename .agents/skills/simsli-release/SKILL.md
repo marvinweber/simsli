@@ -151,9 +151,35 @@ This script:
    - Open Play Console → Simsli.
    - **Phone track**: Create new release, upload `app-play-release.aab`.
    - **Wear OS track**: Upload `wear-release.aab` under the Wear OS release track.
-   - **Always generate and print compact update notes at the end of the release run**:
-     - Separate into **Phone App** and **Wear OS Companion App**.
+   - **Always generate compact update notes at the end of the release run, in every language the app supports**:
+     - Derive the language set from `app/src/main/res/xml/locales_config.xml` (currently English + German → Play Store locales `en-US` and `de-DE`).
+     - Write **native, idiomatic text per language** — never a machine-translation-style echo of the English notes; keep tone and emoji consistent across languages.
+     - Separate into **Phone App** and **Wear OS Companion App** sections.
      - Keep very short and compact (< 500 characters each) formatted as bullet points so they fit Play Store limits and can be pasted directly.
+     - Phone and Wear OS are separate releases in the Play Console, so the notes are **separate per track**: group the `<locale>` blocks under a `## Phone` and a `## Wear OS` heading, e.g.:
+       ```
+       ## Phone
+
+       <en-US>
+       - ...
+       </en-US>
+
+       <de-DE>
+       - ...
+       </de-DE>
+
+       ## Wear OS
+
+       <en-US>
+       - ...
+       </en-US>
+
+       <de-DE>
+       - ...
+       </de-DE>
+       ```
+       Inside a locale block, notes apply to that track only — no "Phone App:" / "Wear OS Companion App:" prefixes.
+       Path convention: `/tmp/simsli-release-notes-vX.Y.Z.txt`. Print the path and `cat` the file so the content is easy to copy/paste into the Play Console; also print it inline in the final summary.
 
 3. **GitHub Releases**:
    - Automated via script:
