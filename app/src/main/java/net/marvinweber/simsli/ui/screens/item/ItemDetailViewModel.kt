@@ -20,6 +20,7 @@ import net.marvinweber.simsli.data.repository.CategoryRepository
 import net.marvinweber.simsli.data.repository.HouseholdRepository
 import net.marvinweber.simsli.data.repository.ItemRepository
 import net.marvinweber.simsli.data.repository.ItemStoreRepository
+import net.marvinweber.simsli.data.repository.ListEntryRepository
 import net.marvinweber.simsli.data.repository.StoreGroupRepository
 import net.marvinweber.simsli.data.repository.StoreRepository
 import net.marvinweber.simsli.domain.model.Category
@@ -99,6 +100,7 @@ class ItemDetailViewModel @Inject constructor(
     private val itemRepository: ItemRepository,
     private val itemStoreRepository: ItemStoreRepository,
     private val categoryRepository: CategoryRepository,
+    private val listEntryRepository: ListEntryRepository,
     private val webTitleFetcher: WebTitleFetcher,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -247,7 +249,8 @@ class ItemDetailViewModel @Inject constructor(
         selection: StoreSelection,
         selectedCategoryId: String? = null,
         defaultUnit: String? = null,
-        force: Boolean = false
+        force: Boolean = false,
+        addToList: Boolean = false
     ) {
         if (isSaving.value) return
         viewModelScope.launch {
@@ -303,6 +306,21 @@ class ItemDetailViewModel @Inject constructor(
                             itemStoreRepository.saveStoreSelection(created.id, selection)
                         }
                         applyPriceEdits(created.id, edits)
+                        if (addToList) {
+                            val addResult = listEntryRepository.addToList(
+                                householdId = household.id,
+                                itemId = created.id,
+                                unit = trimmedUnit
+                            )
+                            if (addResult.isFailure) {
+                                isSaving.value = false
+                                val error = addResult.exceptionOrNull()
+                                _events.value = ItemDetailUiEvent.ShowError(
+                                    UiMessage(R.string.list_error_add_item_failed, listOf(error?.message.orEmpty()))
+                                )
+                                return@launch
+                            }
+                        }
                         _events.value = ItemDetailUiEvent.NavigateBack
                     }
                     .onFailure { error ->

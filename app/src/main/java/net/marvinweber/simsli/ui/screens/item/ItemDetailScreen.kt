@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -51,6 +53,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,6 +83,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -178,6 +182,7 @@ fun ItemDetailScreen(
     var customUnitInput by remember { mutableStateOf("") }
     var duplicateWarningName by rememberSaveable { mutableStateOf<String?>(null) }
     var duplicateWarningIsSimilar by rememberSaveable { mutableStateOf(false) }
+    var pendingAddToList by rememberSaveable { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -278,7 +283,7 @@ fun ItemDetailScreen(
         showDiscardDialog = true
     }
 
-    val saveForm: (Boolean) -> Unit = { force ->
+    val saveForm: (Boolean, Boolean) -> Unit = { force, addToList ->
         val groupStoreIds = uiState.stores
             .filter { it.groupId != null && it.groupId in selectedGroupIds }
             .map { it.id }
@@ -295,7 +300,8 @@ fun ItemDetailScreen(
             ),
             selectedCategoryId = selectedCategoryId,
             defaultUnit = itemDefaultUnit,
-            force = force
+            force = force,
+            addToList = addToList
         )
     }
 
@@ -310,7 +316,10 @@ fun ItemDetailScreen(
                 },
                 actions = {
                     IconButton(
-                        onClick = { saveForm(false) },
+                        onClick = {
+                            pendingAddToList = false
+                            saveForm(false, false)
+                        },
                         enabled = itemName.isNotBlank() && !uiState.isSaving && !uiState.isWaitingForItem
                     ) {
                         Icon(
@@ -324,27 +333,72 @@ fun ItemDetailScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             // Save + delete stay pinned below the scrolling content
-            // (delete only for existing items)
+            // (delete only for existing items; add to list option for new items)
             HorizontalDivider()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
-                    onClick = { saveForm(false) },
-                    modifier = Modifier.weight(1f),
-                    enabled = itemName.isNotBlank() && !uiState.isSaving
-                ) {
-                    Text(stringResource(if (uiState.existingItem == null) R.string.add_item else R.string.common_save))
-                }
+                if (uiState.existingItem == null) {
+                    FilledTonalButton(
+                        onClick = {
+                            pendingAddToList = false
+                            saveForm(false, false)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        enabled = itemName.isNotBlank() && !uiState.isSaving
+                    ) {
+                        Text(
+                            text = stringResource(R.string.common_add),
+                            textAlign = TextAlign.Center
+                        )
+                    }
 
-                if (uiState.existingItem != null) {
+                    Button(
+                        onClick = {
+                            pendingAddToList = true
+                            saveForm(false, true)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        enabled = itemName.isNotBlank() && !uiState.isSaving
+                    ) {
+                        Text(
+                            text = stringResource(R.string.item_add_to_catalog_and_list),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = { saveForm(false, false) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        enabled = itemName.isNotBlank() && !uiState.isSaving
+                    ) {
+                        Text(
+                            text = stringResource(R.string.common_save),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
                     OutlinedButton(
                         onClick = { showDeleteDialog = true },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
                         ),
@@ -357,7 +411,10 @@ fun ItemDetailScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.item_delete_button))
+                        Text(
+                            text = stringResource(R.string.item_delete_button),
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }
@@ -977,13 +1034,15 @@ fun ItemDetailScreen(
             isSimilar = duplicateWarningIsSimilar,
             isEditing = uiState.existingItem != null,
             onConfirm = {
+                val addToList = pendingAddToList
                 duplicateWarningName = null
                 duplicateWarningIsSimilar = false
-                saveForm(true)
+                saveForm(true, addToList)
             },
             onDismiss = {
                 duplicateWarningName = null
                 duplicateWarningIsSimilar = false
+                pendingAddToList = false
             }
         )
     }

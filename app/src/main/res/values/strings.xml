@@ -176,6 +176,7 @@
 
     <!-- Item detail -->
     <string name="item_edit">Edit Item</string>
+    <string name="item_add_to_catalog_and_list">Add to catalog &amp; list</string>
     <string name="item_delete_button">Delete item</string>
     <string name="item_name_placeholder">Item name</string>
     <string name="item_section_details">Details</string>

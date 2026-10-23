@@ -177,6 +177,7 @@
 
     <!-- Artikeldetail -->
     <string name="item_edit">Artikel bearbeiten</string>
+    <string name="item_add_to_catalog_and_list">Hinzufügen &amp; auf Liste</string>
     <string name="item_delete_button">Artikel löschen</string>
     <string name="item_name_placeholder">Artikelname</string>
     <string name="item_section_details">Details</string>
