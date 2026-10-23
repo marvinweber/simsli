@@ -207,7 +207,15 @@
     <string name="item_delete_title">Delete Item?</string>
     <string name="item_delete_text">Delete \"%1$s\"? It will be removed from your catalog and shopping list.</string>
     <string name="item_select_stores">Select stores</string>
-    <string name="item_tap_to_exclude">tap store to exclude</string>
+    <string name="item_select_stores_hint">Select individual stores or whole groups. Tap to learn how groups, favorites, and exclusions work.</string>
+    <string name="item_select_stores_help_title">How store selection works</string>
+    <string name="item_select_stores_help_groups_title">Individual stores or whole groups</string>
+    <string name="item_select_stores_help_groups_body">Assign individual stores or select an entire group (e.g. \"Supermarket\") to cover all its stores at once. Stores added to a selected group later are included automatically.</string>
+    <string name="item_select_stores_help_favorites_title">Favorites</string>
+    <string name="item_select_stores_help_favorites_body">Tap the star next to any included store — whether selected individually or via a group — to mark where you prefer to buy this item.</string>
+    <string name="item_select_stores_help_exclude_title">Exclude stores from a group</string>
+    <string name="item_select_stores_help_exclude_body">When a whole group is selected, tap a store or its ⊘ icon to exclude it if the item isn\'t available there.</string>
+    <string name="common_got_it">Got it</string>
     <string name="item_remove_favorite">Remove %1$s from favorites</string>
     <string name="item_add_favorite">Add %1$s to favorites</string>
     <string name="item_reinclude">Re-include %1$s</string>

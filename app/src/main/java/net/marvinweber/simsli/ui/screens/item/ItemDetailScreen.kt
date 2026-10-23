@@ -1142,6 +1142,8 @@ private fun StoreSelectionDialog(
     onToggleFavorite: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var showHelpDialog by remember { mutableStateOf(false) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -1153,166 +1155,302 @@ private fun StoreSelectionDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState())
             ) {
-                groups.forEach { group ->
-                    val groupSelected = group.id in selectedGroupIds
-                    val members = stores.filter { it.groupId == group.id }
+                Surface(
+                    onClick = { showHelpDialog = true },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onToggleGroup(group.id) }
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
-                        Checkbox(
-                            checked = groupSelected,
-                            onCheckedChange = { onToggleGroup(group.id) }
-                        )
                         Icon(
-                            imageVector = Icons.Outlined.Category,
+                            imageVector = Icons.Outlined.Info,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = group.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
+                            text = stringResource(R.string.item_select_stores_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
-                        if (groupSelected) {
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    groups.forEach { group ->
+                        val groupSelected = group.id in selectedGroupIds
+                        val members = stores.filter { it.groupId == group.id }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onToggleGroup(group.id) }
+                        ) {
+                            Checkbox(
+                                checked = groupSelected,
+                                onCheckedChange = { onToggleGroup(group.id) }
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.Category,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = stringResource(R.string.item_tap_to_exclude),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = group.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                    }
-                    members.forEach { member ->
-                        val excluded = member.id in excludedStoreIds
-                        if (groupSelected) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onToggleExclusion(member.id) }
-                                    .padding(start = 32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Storefront,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = member.name,
-                                    textDecoration = TextDecoration.LineThrough.takeIf { excluded },
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                        alpha = if (excluded) 0.6f else 1f
-                                    ),
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (!excluded) {
-                                    val isFavorite = member.id in favoriteStoreIds
+                        members.forEach { member ->
+                            val excluded = member.id in excludedStoreIds
+                            if (groupSelected) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onToggleExclusion(member.id) }
+                                        .padding(start = 32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Storefront,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = member.name,
+                                        textDecoration = TextDecoration.LineThrough.takeIf { excluded },
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                            alpha = if (excluded) 0.6f else 1f
+                                        ),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (!excluded) {
+                                        val isFavorite = member.id in favoriteStoreIds
+                                        IconButton(
+                                            onClick = { onToggleFavorite(member.id) },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                                contentDescription = stringResource(if (isFavorite) R.string.item_remove_favorite else R.string.item_add_favorite, member.name),
+                                                tint = if (isFavorite) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
                                     IconButton(
-                                        onClick = { onToggleFavorite(member.id) },
+                                        onClick = { onToggleExclusion(member.id) },
                                         modifier = Modifier.size(36.dp)
                                     ) {
                                         Icon(
-                                            imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                            contentDescription = stringResource(if (isFavorite) R.string.item_remove_favorite else R.string.item_add_favorite, member.name),
-                                            tint = if (isFavorite) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            imageVector = Icons.Outlined.Block,
+                                            contentDescription = stringResource(if (excluded) R.string.item_reinclude else R.string.item_exclude, member.name),
+                                            tint = if (excluded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
+                            } else {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onToggleStore(member.id) }
+                                        .padding(start = 32.dp)
+                                ) {
+                                    Checkbox(
+                                        checked = member.id in selectedStoreIds,
+                                        onCheckedChange = { onToggleStore(member.id) }
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Outlined.Storefront,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(member.name, modifier = Modifier.weight(1f))
+                                    if (member.id in selectedStoreIds) {
+                                        val isFavorite = member.id in favoriteStoreIds
+                                        IconButton(
+                                            onClick = { onToggleFavorite(member.id) },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                                contentDescription = stringResource(if (isFavorite) R.string.item_remove_favorite else R.string.item_add_favorite, member.name),
+                                                tint = if (isFavorite) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val ungroupedStores = stores.filter { it.groupId == null }
+                    if (groups.isNotEmpty() && ungroupedStores.isNotEmpty()) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    }
+                    ungroupedStores.forEach { store ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onToggleStore(store.id) }
+                        ) {
+                            Checkbox(
+                                checked = store.id in selectedStoreIds,
+                                onCheckedChange = { onToggleStore(store.id) }
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.Storefront,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(store.name, modifier = Modifier.weight(1f))
+                            if (store.id in selectedStoreIds) {
+                                val isFavorite = store.id in favoriteStoreIds
                                 IconButton(
-                                    onClick = { onToggleExclusion(member.id) },
+                                    onClick = { onToggleFavorite(store.id) },
                                     modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Block,
-                                        contentDescription = stringResource(if (excluded) R.string.item_reinclude else R.string.item_exclude, member.name),
-                                        tint = if (excluded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                        contentDescription = stringResource(if (isFavorite) R.string.item_remove_favorite else R.string.item_add_favorite, store.name),
+                                        tint = if (isFavorite) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
-                        } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onToggleStore(member.id) }
-                                    .padding(start = 32.dp)
-                            ) {
-                                Checkbox(
-                                    checked = member.id in selectedStoreIds,
-                                    onCheckedChange = { onToggleStore(member.id) }
-                                )
-                                Icon(
-                                    imageVector = Icons.Outlined.Storefront,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(member.name, modifier = Modifier.weight(1f))
-                                if (member.id in selectedStoreIds) {
-                                    val isFavorite = member.id in favoriteStoreIds
-                                    IconButton(
-                                        onClick = { onToggleFavorite(member.id) },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                            contentDescription = stringResource(if (isFavorite) R.string.item_remove_favorite else R.string.item_add_favorite, member.name),
-                                            tint = if (isFavorite) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                 }
-                val ungroupedStores = stores.filter { it.groupId == null }
-                if (groups.isNotEmpty() && ungroupedStores.isNotEmpty()) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                }
-                ungroupedStores.forEach { store ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+            }
+        }
+    )
+
+    if (showHelpDialog) {
+        StoreSelectionHelpDialog(onDismiss = { showHelpDialog = false })
+    }
+}
+
+@Composable
+private fun StoreSelectionHelpDialog(
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = { Text(stringResource(R.string.item_select_stores_help_title)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Category,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onToggleStore(store.id) }
-                    ) {
-                        Checkbox(
-                            checked = store.id in selectedStoreIds,
-                            onCheckedChange = { onToggleStore(store.id) }
+                            .padding(top = 2.dp)
+                            .size(20.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(R.string.item_select_stores_help_groups_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                        Icon(
-                            imageVector = Icons.Outlined.Storefront,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                        Text(
+                            text = stringResource(R.string.item_select_stores_help_groups_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(store.name, modifier = Modifier.weight(1f))
-                        if (store.id in selectedStoreIds) {
-                            val isFavorite = store.id in favoriteStoreIds
-                            IconButton(
-                                onClick = { onToggleFavorite(store.id) },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                    contentDescription = stringResource(if (isFavorite) R.string.item_remove_favorite else R.string.item_add_favorite, store.name),
-                                    tint = if (isFavorite) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
                     }
                 }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = Color(0xFFFFB300),
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(20.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(R.string.item_select_stores_help_favorites_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.item_select_stores_help_favorites_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Block,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(20.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(R.string.item_select_stores_help_exclude_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.item_select_stores_help_exclude_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_got_it))
             }
         }
     )
