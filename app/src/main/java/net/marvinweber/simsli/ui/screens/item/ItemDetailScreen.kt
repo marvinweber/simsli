@@ -1143,6 +1143,19 @@ private fun StoreSelectionDialog(
     onDismiss: () -> Unit
 ) {
     var showHelpDialog by remember { mutableStateOf(false) }
+    var pendingGroupNudge by remember { mutableStateOf<StoreGroup?>(null) }
+
+    val handleToggleStore: (Store) -> Unit = { store ->
+        val adding = store.id !in selectedStoreIds
+        onToggleStore(store.id)
+        val groupId = store.groupId
+        if (adding && groupId != null && groupId !in selectedGroupIds) {
+            val groupMembers = stores.filter { it.groupId == groupId }
+            if (groupMembers.isNotEmpty() && groupMembers.all { it.id == store.id || it.id in selectedStoreIds }) {
+                pendingGroupNudge = groups.find { it.id == groupId }
+            }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1269,12 +1282,12 @@ private fun StoreSelectionDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { onToggleStore(member.id) }
+                                        .clickable { handleToggleStore(member) }
                                         .padding(start = 32.dp)
                                 ) {
                                     Checkbox(
                                         checked = member.id in selectedStoreIds,
-                                        onCheckedChange = { onToggleStore(member.id) }
+                                        onCheckedChange = { handleToggleStore(member) }
                                     )
                                     Icon(
                                         imageVector = Icons.Outlined.Storefront,
@@ -1346,6 +1359,40 @@ private fun StoreSelectionDialog(
 
     if (showHelpDialog) {
         StoreSelectionHelpDialog(onDismiss = { showHelpDialog = false })
+    }
+
+    pendingGroupNudge?.let { nudgeGroup ->
+        AlertDialog(
+            onDismissRequest = { pendingGroupNudge = null },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Category,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(stringResource(R.string.item_select_group_nudge_title, nudgeGroup.name))
+            },
+            text = {
+                Text(stringResource(R.string.item_select_group_nudge_body, nudgeGroup.name))
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onToggleGroup(nudgeGroup.id)
+                        pendingGroupNudge = null
+                    }
+                ) {
+                    Text(stringResource(R.string.item_select_group_nudge_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingGroupNudge = null }) {
+                    Text(stringResource(R.string.item_select_group_nudge_dismiss))
+                }
+            }
+        )
     }
 }
 

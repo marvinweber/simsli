@@ -216,6 +216,10 @@
     <string name="item_select_stores_help_favorites_body">Tippe auf den Stern neben einem enthaltenen Geschäft – egal ob einzeln oder über eine Gruppe gewählt –, um zu markieren, wo du diesen Artikel bevorzugt kaufst.</string>
     <string name="item_select_stores_help_exclude_title">Geschäfte aus einer Gruppe ausschließen</string>
     <string name="item_select_stores_help_exclude_body">Wenn eine ganze Gruppe ausgewählt ist, tippe auf ein Geschäft oder das ⊘-Symbol, um es auszuschließen, falls es den Artikel dort nicht gibt.</string>
+    <string name="item_select_group_nudge_title">Ganze Gruppe „%1$s“ auswählen?</string>
+    <string name="item_select_group_nudge_body">Du hast alle Geschäfte in „%1$s“ ausgewählt. Wenn du stattdessen die ganze Gruppe auswählst, sind künftig neu hinzugefügte Geschäfte dieser Gruppe automatisch enthalten – Favoriten und Ausschlüsse kannst du trotzdem jederzeit festlegen.</string>
+    <string name="item_select_group_nudge_confirm">Gruppe auswählen</string>
+    <string name="item_select_group_nudge_dismiss">Einzeln belassen</string>
     <string name="common_got_it">Verstanden</string>
     <string name="item_remove_favorite">%1$s aus Favoriten entfernen</string>
     <string name="item_add_favorite">%1$s zu Favoriten hinzufügen</string>

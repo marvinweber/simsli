@@ -215,6 +215,10 @@
     <string name="item_select_stores_help_favorites_body">Tap the star next to any included store — whether selected individually or via a group — to mark where you prefer to buy this item.</string>
     <string name="item_select_stores_help_exclude_title">Exclude stores from a group</string>
     <string name="item_select_stores_help_exclude_body">When a whole group is selected, tap a store or its ⊘ icon to exclude it if the item isn\'t available there.</string>
+    <string name="item_select_group_nudge_title">Select entire group \"%1$s\"?</string>
+    <string name="item_select_group_nudge_body">You selected all stores in \"%1$s\". Selecting the whole group instead automatically includes any new stores you add to this group later — and you can still mark favorites or exclude specific stores at any time.</string>
+    <string name="item_select_group_nudge_confirm">Select group</string>
+    <string name="item_select_group_nudge_dismiss">Keep individual</string>
     <string name="common_got_it">Got it</string>
     <string name="item_remove_favorite">Remove %1$s from favorites</string>
     <string name="item_add_favorite">Add %1$s to favorites</string>
