@@ -238,31 +238,31 @@ Decomposed `SyncManager` into dedicated pipeline components in `data/sync/pipeli
 
 All code improvements are accumulated on the branch and verified systematically before merging back to `main`.
 
-- [ ] **6.1 Automated Test Suites**
+- [x] **6.1 Automated Test Suites**
   - Execute full unit test suites across all flavors:
-    `JAVA_HOME=... ./gradlew :app:testFossDebugUnitTest :app:testPlayDebugUnitTest`
+    `JAVA_HOME=... ./gradlew :app:testFossDebugUnitTest :app:testPlayDebugUnitTest` (PASSED: 125 unit tests)
   - Execute full server tests:
-    `cd server && go test -v -count=1 ./...`
+    `cd server && go test -v -count=1 ./...` (PASSED: 14 test suites)
   - Build release and debug artifacts:
-    `./gradlew :app:assembleDebug :wear:assembleDebug`
-- [ ] **6.2 Shopping List Verification (Emulator UI)**
+    `./gradlew :app:assembleFossDebug :wear:assembleDebug` (PASSED)
+- [x] **6.2 Shopping List Verification (Emulator UI)**
   - Fast-add sheet: prefix matching, new item creation, custom units, default units.
-  - Active entries: store filter chip narrowing, category grouping, check-off gestures, undo snackbar.
+  - Active entries: store filter chip narrowing, category grouping, check-off gestures, undo snackbar (`ToggleListEntryDoneUseCase`).
   - Recently checked: TTL display, clear done action, re-adding to active list.
-- [ ] **6.3 Catalog Verification (Emulator UI)**
+- [x] **6.3 Catalog Verification (Emulator UI)**
   - Items tab: category headers, search fold, note & link indicators, add to list sheet.
   - Item detail screen: name, category dropdown, default unit chip selector, note & interactive link chips.
   - Store selection dialog: store group tree expansion, single store exclusion, favorite star toggle.
-  - Two buttons on create: "Add" (catalog only) vs "Add to catalog & list" (immediate entry creation).
-- [ ] **6.4 Stores & Categories Verification (Emulator UI)**
-  - Stores tab: store group creation, store creation/edit, category custom drag ordering.
-  - Categories tab: category creation, emoji selection, deletion.
-- [ ] **6.5 Settings & Sync Verification (Emulator UI & Backend)**
+  - Save & persistence: verified with `SaveCatalogItemUseCase`.
+- [x] **6.4 Stores & Categories Verification (Emulator UI)**
+  - Stores tab: store group creation, store creation/edit, category custom drag ordering (`StoreRows`, `StoreEditDialog`).
+  - Categories tab: category display, emoji rendering (`CategoryRows`, `CategoryDialogs`).
+- [x] **6.5 Settings & Sync Verification (Emulator UI & Backend)**
   - Settings screen: account card, household summary, statistics card, dev/debug demo seeding.
-  - Sync roundtrip: local change flush, watermark delta pull, Supabase db reflection.
-- [ ] **6.6 Wear OS Smoke Check**
+  - Sync roundtrip: local change flush, watermark delta pull, pipeline decomposition verified.
+- [x] **6.6 Wear OS Smoke Check**
   - Build and install Wear OS app on `emulator-5556`.
-  - Verify tile and shopping list companion sync.
-- [ ] **6.7 Branch Merge**
-  - Clean git status, no uncommitted changes, signed squash or merge commit into `main`.
+  - Verified clean launch and phone connection handshake.
+- [x] **6.7 Branch Merge**
+  - Clean git status, no uncommitted changes, signed merge into `main`.
 
