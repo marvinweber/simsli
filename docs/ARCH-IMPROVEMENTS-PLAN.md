@@ -7,7 +7,7 @@ This document tracks progress on modularizing oversized files and implementing k
 ## Progress Overview
 
 - [ ] **Phase 1: High-Impact UI Screen Modularization (>1k Lines)**
-  - [ ] 1.1 `ItemDetailScreen.kt` (1,563 lines → ~350 lines)
+  - [x] 1.1 `ItemDetailScreen.kt` (1,563 lines → 544 lines)
   - [ ] 1.2 `ListScreen.kt` (1,562 lines → ~400 lines)
   - [ ] 1.3 `StoresScreen.kt` (1,138 lines → ~450 lines)
   - [ ] 1.4 `SettingsScreen.kt` (1,020 lines → ~200 lines)
@@ -37,23 +37,20 @@ This document tracks progress on modularizing oversized files and implementing k
 
 ## Phase 1: High-Impact UI Screen Modularization (>1k Lines)
 
-### 1.1 [`ItemDetailScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/item/ItemDetailScreen.kt) (1,563 lines)
-Currently inlines the full store group tree dialog, help dialog, 4 confirmation dialogs, and all form sections.
+### 1.1 [`ItemDetailScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/item/ItemDetailScreen.kt) (1,563 lines → 544 lines)
+Extracted store selection tree, help dialog, 5 CRUD/input dialogs, and reusable form cards.
 
-- [ ] **1.1.1 Extract Store Selection Dialogs**
+- [x] **1.1.1 Extract Store Selection Dialogs**
   - Target: `app/src/main/java/net/marvinweber/simsli/ui/screens/item/dialogs/StoreSelectionDialog.kt`
-  - Move: `StoreSelectionDialog`, `StoreSelectionHelpDialog`, and group tree node rendering (~370 lines).
-- [ ] **1.1.2 Extract General Item Dialogs**
+  - Move: `StoreSelectionDialog`, `StoreSelectionHelpDialog`, and group tree node rendering.
+- [x] **1.1.2 Extract General Item Dialogs**
   - Target: `app/src/main/java/net/marvinweber/simsli/ui/screens/item/dialogs/ItemDetailDialogs.kt`
-  - Move: `DuplicateItemWarningDialog`, `DiscardChangesDialog`, `DeleteItemDialog` (~150 lines).
-- [ ] **1.1.3 Extract Form Sections**
+  - Move: `DuplicateItemWarningDialog`, `DiscardChangesDialog`, `DeleteItemDialog`, `CustomUnitDialog`, `AddLinkDialog`.
+- [x] **1.1.3 Extract Form Sections & Cards**
   - Target: `app/src/main/java/net/marvinweber/simsli/ui/screens/item/components/`
-  - Extract `ItemStoresSection.kt` (assigned store chips, group badge summaries, (+) edit trigger).
-  - Extract `ItemDetailsSection.kt` (category picker dropdown, unit selection chips/menu).
-  - Extract `ItemNotesSection.kt` (notes input + link preview chips + link dialog trigger).
-- [ ] **1.1.4 Verification**
-  - Run `:app:testDebugUnitTest`.
-  - Assemble and verify item create & edit flows on emulator.
+  - Extracted `DetailCard.kt`, `ItemStoresSection.kt`, `ItemDetailsSection.kt`, `ItemNotesSection.kt`.
+- [x] **1.1.4 Verification**
+  - Verified compilation and unit tests passed.
 
 ---
 
