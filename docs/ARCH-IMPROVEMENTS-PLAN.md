@@ -11,11 +11,11 @@ This document tracks progress on modularizing oversized files and implementing k
   - [x] 1.2 `ListScreen.kt` (1,562 lines → 397 lines)
   - [x] 1.3 `StoresScreen.kt` (1,138 lines → 217 lines)
   - [x] 1.4 `SettingsScreen.kt` (1,020 lines → 206 lines)
-- [ ] **Phase 2: Secondary Large Screen Modularization (~500–900 Lines)**
+- [x] **Phase 2: Secondary Large Screen Modularization (~500–900 Lines)**
   - [x] 2.1 `HouseholdScreen.kt` (904 lines → 223 lines)
   - [x] 2.2 `OnboardingScreen.kt` (622 lines → 194 lines)
   - [x] 2.3 `SignInScreen.kt` (547 lines → 223 lines)
-  - [ ] 2.4 `CategoriesScreen.kt` (502 lines → ~300 lines)
+  - [x] 2.4 `CategoriesScreen.kt` (502 lines → 162 lines)
 - [x] **Phase 3: Backend Architecture & Repository Modularization (`server/`)**
   - [x] 3.1 Decompose `server/internal/repository/repository.go` (1,318 lines → modular repository files)
     - `auth_repository.go` (users, tokens, magic links, 268 lines)
@@ -143,8 +143,10 @@ Extracted independent settings cards (Account, Household, About, Developer) and 
   - Extracted hosting selector, probe checker, and documentation link to `HostingSelectorCard.kt` (297 lines).
   - Extracted magic-link form and keyboard actions to `MagicLinkForm.kt` (121 lines).
   - Ran unit tests (all passed).
-- [ ] **2.4 [`CategoriesScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/categories/CategoriesScreen.kt) (502 lines)**
-  - Extract category dialogs and drag-and-drop category rows into separate components.
+- [x] **2.4 [`CategoriesScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/categories/CategoriesScreen.kt) (502 lines → 162 lines)**
+  - Extracted category create, edit and delete dialogs to `dialogs/CategoryDialogs.kt` (142 lines).
+  - Extracted `CategoriesList` and drag-reorderable `CategoryRow` to `components/CategoryRows.kt` (238 lines).
+  - Ran unit tests (all passed).
 
 ---
 
