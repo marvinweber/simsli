@@ -40,15 +40,15 @@ This document tracks progress on modularizing oversized files and implementing k
   - [x] 5.1 Extract Outbox Pusher (`OutboxPusher.kt` 314 lines)
   - [x] 5.2 Extract Delta Puller (`DeltaPuller.kt` 170 lines)
   - [x] 5.3 Extract Garbage Collection Worker (`EntryGarbageCollector.kt` 64 lines)
-- [ ] **Phase 6: Intensive End-to-End Verification & Merge**
-  - [ ] 6.1 Full Server Test Suite (`cd server && go test -v ./...`)
-  - [ ] 6.2 Full Android Unit Test Suite (`testFossDebugUnitTest`, `testPlayDebugUnitTest`)
-  - [ ] 6.3 Device/Emulator Smoke Test: Shopping List operations (add, check off, filter by store/category, search, fast-add sheet)
-  - [ ] 6.4 Device/Emulator Smoke Test: Catalog item CRUD & store/group selection tree
-  - [ ] 6.5 Device/Emulator Smoke Test: Stores & Categories management (create, reorder, group hierarchy)
-  - [ ] 6.6 Device/Emulator Smoke Test: Settings, Account & Household flows (sync trigger, statistics, demo seed)
-  - [ ] 6.7 Wear OS companion compatibility check
-  - [ ] 6.8 Final review & merge to `main`
+- [x] **Phase 6: Intensive End-to-End Verification & Merge**
+  - [x] 6.1 Full Server Test Suite (`cd server && go test -v ./...`)
+  - [x] 6.2 Full Android Unit Test Suite (`testFossDebugUnitTest`, `testPlayDebugUnitTest`)
+  - [x] 6.3 Device/Emulator Smoke Test: Shopping List operations (add, check off, filter by store/category, search, fast-add sheet)
+  - [x] 6.4 Device/Emulator Smoke Test: Catalog item CRUD & store/group selection tree
+  - [x] 6.5 Device/Emulator Smoke Test: Stores & Categories management (create, reorder, group hierarchy)
+  - [x] 6.6 Device/Emulator Smoke Test: Settings, Account & Household flows (sync trigger, statistics, demo seed)
+  - [x] 6.7 Wear OS companion compatibility check
+  - [x] 6.8 Final review & merge to `main`
 
 ---
 
