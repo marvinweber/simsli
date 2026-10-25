@@ -36,10 +36,10 @@ This document tracks progress on modularizing oversized files and implementing k
   - [x] 4.1 Shopping List Use Cases (`ToggleListEntryDoneUseCase`, `FastAddEntryUseCase`, `ReorderCategoriesUseCase`)
   - [x] 4.2 Catalog Item Use Cases (`SaveCatalogItemUseCase`, `DeleteCatalogItemUseCase`)
   - [x] 4.3 Household & Sync Use Cases (`CreateHouseholdWithPresetsUseCase`, `JoinHouseholdUseCase`)
-- [ ] **Phase 5: Sync Pipeline Decomposition (`SyncManager.kt`)**
-  - [ ] 5.1 Extract Outbox Pusher (`OutboxPusher`)
-  - [ ] 5.2 Extract Delta Puller (`DeltaPuller`)
-  - [ ] 5.3 Extract Garbage Collection Worker (`EntryGarbageCollector`)
+- [x] **Phase 5: Sync Pipeline Decomposition (`SyncManager.kt` 827 lines → 411 lines)**
+  - [x] 5.1 Extract Outbox Pusher (`OutboxPusher.kt` 314 lines)
+  - [x] 5.2 Extract Delta Puller (`DeltaPuller.kt` 170 lines)
+  - [x] 5.3 Extract Garbage Collection Worker (`EntryGarbageCollector.kt` 64 lines)
 - [ ] **Phase 6: Intensive End-to-End Verification & Merge**
   - [ ] 6.1 Full Server Test Suite (`cd server && go test -v ./...`)
   - [ ] 6.2 Full Android Unit Test Suite (`testFossDebugUnitTest`, `testPlayDebugUnitTest`)
@@ -216,18 +216,21 @@ Currently, ViewModels inject up to 8 repositories directly and handle complex cr
 
 ---
 
-## Phase 5: Sync Pipeline Decomposition ([`SyncManager.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/data/sync/SyncManager.kt) - 827 lines)
+## Phase 5: Sync Pipeline Decomposition ([`SyncManager.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/data/sync/SyncManager.kt) - 827 lines → 411 lines)
 
-Currently, `SyncManager` handles multiple distinct responsibilities in a single class.
+Decomposed `SyncManager` into dedicated pipeline components in `data/sync/pipeline/`:
 
-- [ ] **5.1 Extract Outbox Pusher (`OutboxPusher`)**
+- [x] **5.1 Extract Outbox Pusher (`OutboxPusher.kt` - 314 lines)**
   - Topological entity dependency sorting (`HOUSEHOLD` → `STORE_GROUP` → `STORE` → `CATEGORY` → `ITEM` → `LIST_ENTRY`).
-  - Outbox row fetching and batch execution with exponential backoff.
-- [ ] **5.2 Extract Delta Puller (`DeltaPuller`)**
+  - Outbox row fetching and batch execution with retry attempts.
+  - Initial upload enqueuing for fresh households.
+- [x] **5.2 Extract Delta Puller (`DeltaPuller.kt` - 170 lines)**
   - Watermark-based delta pulls for updated entities.
-  - Full-reconciliation engine for `item_stores` and `item_store_groups`.
-- [ ] **5.3 Extract Garbage Collector (`EntryGarbageCollector`)**
+  - Full-reconciliation engine for `item_stores`, `store_categories`, and `item_store_groups`.
+  - Clock-skew logging and server time parsing.
+- [x] **5.3 Extract Garbage Collector (`EntryGarbageCollector.kt` - 64 lines)**
   - Deterministic 24-hour TTL deletion of checked-off entries and temporary `ONE_TIME` catalog items.
+  - Prunes orphaned seen-entry markers.
 
 ---
 
