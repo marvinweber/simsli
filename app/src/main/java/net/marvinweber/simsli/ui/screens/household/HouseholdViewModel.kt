@@ -56,7 +56,9 @@ class HouseholdViewModel @Inject constructor(
     private val syncManager: SyncManager,
     private val serverRepository: ServerRepository,
     private val inviteDeepLinkManager: net.marvinweber.simsli.ui.navigation.InviteDeepLinkManager,
-    @IoDispatcher private val ioDispatcher: CoroutineDispatcher
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val joinHouseholdUseCase: net.marvinweber.simsli.domain.usecase.household.JoinHouseholdUseCase =
+        net.marvinweber.simsli.domain.usecase.household.JoinHouseholdUseCase(householdRepository, syncManager)
 ) : ViewModel() {
 
     private val isBusy = MutableStateFlow(false)
@@ -320,13 +322,12 @@ class HouseholdViewModel @Inject constructor(
         viewModelScope.launch {
             isBusy.value = true
             val result = withContext(ioDispatcher) {
-                householdRepository.joinHousehold(code)
+                joinHouseholdUseCase(code)
             }
             isBusy.value = false
             result.fold(
                 onSuccess = {
                     statusMessage.value = UiMessage(R.string.hh_joined_successfully)
-                    syncManager.syncNow("join")
                 },
                 onFailure = { error ->
                     statusMessage.value = UiMessage(R.string.hh_error_join_failed, listOf(error.message.orEmpty()), isError = true)

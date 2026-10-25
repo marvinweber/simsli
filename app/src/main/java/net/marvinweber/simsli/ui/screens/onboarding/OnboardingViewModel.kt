@@ -70,7 +70,9 @@ class OnboardingViewModel @Inject constructor(
     private val onboardingStorage: OnboardingStorage,
     private val categoryPresets: CategoryPresets,
     private val postJoinSyncer: PostJoinSyncer,
-    @IoDispatcher private val ioDispatcher: CoroutineDispatcher
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val createHouseholdWithPresetsUseCase: net.marvinweber.simsli.domain.usecase.household.CreateHouseholdWithPresetsUseCase =
+        net.marvinweber.simsli.domain.usecase.household.CreateHouseholdWithPresetsUseCase(householdRepository, categoryRepository, categoryPresets)
 ) : ViewModel() {
 
     private val mode: OnboardingMode =
@@ -200,48 +202,20 @@ class OnboardingViewModel @Inject constructor(
             isBusy.value = true
             try {
                 val name = householdNameInput.value.trim().ifBlank { defaultName }
-
-                // Retry-safety: a previous attempt may have created the household
-                // before a category insert failed — reuse it instead of duplicating.
-                val household = householdRepository.getHousehold().first()
-                    ?: householdRepository.createHousehold(name).getOrElse { error ->
+                val result = createHouseholdWithPresetsUseCase(name, usePresetCategories.value)
+                result.fold(
+                    onSuccess = {
+                        onboardingStorage.markDone()
+                        _events.emit(OnboardingEvent.NavigateHome)
+                    },
+                    onFailure = { error ->
                         statusMessage.value = UiMessage(
                             R.string.onboarding_error_setup_failed,
                             listOf(error.message.orEmpty()),
                             isError = true
                         )
-                        return@launch
                     }
-
-                if (usePresetCategories.value &&
-                    categoryRepository.getCategoriesByHousehold(household.id).first().isEmpty()
-                ) {
-                    categoryPresets.resolved().forEachIndexed { index, (presetName, emoji) ->
-                        val now = Instant.now()
-                        val result = categoryRepository.createCategory(
-                            Category(
-                                id = UUID.randomUUID().toString(),
-                                householdId = household.id,
-                                name = presetName,
-                                emoji = emoji,
-                                sortOrder = 1000f * (index + 1),
-                                createdAt = now,
-                                updatedAt = now
-                            )
-                        )
-                        if (result.isFailure) {
-                            statusMessage.value = UiMessage(
-                                R.string.onboarding_error_setup_failed,
-                                listOf(result.exceptionOrNull()?.message.orEmpty()),
-                                isError = true
-                            )
-                            return@launch // not done — the user retries
-                        }
-                    }
-                }
-
-                onboardingStorage.markDone()
-                _events.emit(OnboardingEvent.NavigateHome)
+                )
             } finally {
                 isBusy.value = false
             }

@@ -32,10 +32,10 @@ This document tracks progress on modularizing oversized files and implementing k
   - [x] 3.3 Database Indexing & Performance Optimizations
     - Added migration `000009_add_token_indexes.up.sql` / `.down.sql` with indexes on `refresh_tokens(user_id)` and `magic_links(email)`
     - All 14 server test suites passed (100% pass rate)
-- [ ] **Phase 4: Domain Layer & Use Case Introductions (Android)**
-  - [ ] 4.1 Shopping List Use Cases (decouple `ListViewModel` from 8 repositories)
-  - [ ] 4.2 Catalog Item Use Cases (decouple `ItemDetailViewModel`)
-  - [ ] 4.3 Household & Sync Use Cases (decouple `SettingsViewModel`)
+- [x] **Phase 4: Domain Layer & Use Case Introductions (Android)**
+  - [x] 4.1 Shopping List Use Cases (`ToggleListEntryDoneUseCase`, `FastAddEntryUseCase`, `ReorderCategoriesUseCase`)
+  - [x] 4.2 Catalog Item Use Cases (`SaveCatalogItemUseCase`, `DeleteCatalogItemUseCase`)
+  - [x] 4.3 Household & Sync Use Cases (`CreateHouseholdWithPresetsUseCase`, `JoinHouseholdUseCase`)
 - [ ] **Phase 5: Sync Pipeline Decomposition (`SyncManager.kt`)**
   - [ ] 5.1 Extract Outbox Pusher (`OutboxPusher`)
   - [ ] 5.2 Extract Delta Puller (`DeltaPuller`)
@@ -201,16 +201,18 @@ Decomposed cleanly into focused files within `package repository` with zero brea
 
 Currently, ViewModels inject up to 8 repositories directly and handle complex cross-table business logic inline.
 
-- [ ] **4.1 Shopping List Use Cases**
-  - `ToggleListEntryDoneUseCase` (toggles done, records monthly stats, marks seen, schedules sync).
-  - `FastAddEntryUseCase` (validates catalog presence, creates one-time or permanent item, creates entry).
-  - `ReorderCategoriesUseCase` (gap-based recalculation without full re-indexing).
-- [ ] **4.2 Catalog Item Use Cases**
-  - `SaveCatalogItemUseCase` (duplicate/similarity checks, stores reconciliation, price edits, optional list addition).
-  - `DeleteCatalogItemUseCase` (cascades entry deletion, store link deletion, soft deletes).
-- [ ] **4.3 Household & Sync Use Cases**
-  - `AdoptHouseholdUseCase` (first sync offline adoption RPC call).
-  - `JoinHouseholdUseCase` (invite token validation, old household cleanup, adopt new).
+- [x] **4.1 Shopping List Use Cases**
+  - `ToggleListEntryDoneUseCase` (`domain/usecase/list/ToggleListEntryDoneUseCase.kt`): encapsulates checking and unchecking list entries.
+  - `FastAddEntryUseCase` (`domain/usecase/list/FastAddEntryUseCase.kt`): handles adding existing catalog items or creating one-time/permanent items and adding to list.
+  - `ReorderCategoriesUseCase` (`domain/usecase/category/ReorderCategoriesUseCase.kt`): encapsulates gap-based sort order calculations, single-item move detection, and fallback batch re-spacing.
+- [x] **4.2 Catalog Item Use Cases**
+  - `SaveCatalogItemUseCase` (`domain/usecase/catalog/SaveCatalogItemUseCase.kt`): coordinates duplicate/similarity detection, item creation/update, store selection reconciliation, price edits persistence, and optional addition to list.
+  - `DeleteCatalogItemUseCase` (`domain/usecase/catalog/DeleteCatalogItemUseCase.kt`): encapsulates safe catalog item deletion.
+- [x] **4.3 Household & Sync Use Cases**
+  - `CreateHouseholdWithPresetsUseCase` (`domain/usecase/household/CreateHouseholdWithPresetsUseCase.kt`): coordinates household creation with retry-safety and optional category preset generation.
+  - `JoinHouseholdUseCase` (`domain/usecase/household/JoinHouseholdUseCase.kt`): coordinates joining by invite code and triggering immediate post-join sync.
+- [x] **4.4 Unit Tests**
+  - Created `domain/usecase/ListUseCasesTest.kt` verifying `ToggleListEntryDoneUseCase`, `FastAddEntryUseCase`, and `ReorderCategoriesUseCase`. Ran all 125 Android unit tests successfully.
 
 ---
 

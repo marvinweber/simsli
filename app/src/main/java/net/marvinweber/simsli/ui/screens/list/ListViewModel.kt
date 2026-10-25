@@ -42,6 +42,8 @@ import net.marvinweber.simsli.domain.model.Store
 import net.marvinweber.simsli.domain.model.StoreFilter
 import net.marvinweber.simsli.domain.model.StoreCategory
 import net.marvinweber.simsli.domain.model.StoreGroup
+import net.marvinweber.simsli.domain.usecase.list.FastAddEntryUseCase
+import net.marvinweber.simsli.domain.usecase.list.ToggleListEntryDoneUseCase
 import net.marvinweber.simsli.domain.util.EffectiveStoreSet
 import net.marvinweber.simsli.domain.util.NameOrder
 import net.marvinweber.simsli.domain.util.isNewFromOthers
@@ -124,7 +126,9 @@ class ListViewModel @Inject constructor(
     private val seenListEntryRepository: SeenListEntryRepository,
     private val categoryRepository: CategoryRepository,
     private val quickActionManager: net.marvinweber.simsli.ui.navigation.QuickActionManager,
-    private val syncManager: SyncManager
+    private val syncManager: SyncManager,
+    private val toggleListEntryDoneUseCase: ToggleListEntryDoneUseCase = ToggleListEntryDoneUseCase(listEntryRepository),
+    private val fastAddEntryUseCase: FastAddEntryUseCase = FastAddEntryUseCase(itemRepository, listEntryRepository)
 ) : ViewModel() {
 
     private val _storeFilter = MutableStateFlow<StoreFilter>(StoreFilter.All)
@@ -473,7 +477,7 @@ class ListViewModel @Inject constructor(
                 completingEntryIds.update { it + listEntryId }
                 val itemName = currentEntryItem.item?.name ?: "Item"
                 delay(400)
-                listEntryRepository.updateListEntryDoneStatus(listEntryId, true)
+                toggleListEntryDoneUseCase(listEntryId, true)
                     .onSuccess {
                         _events.emit(ListUiEvent.ItemCompleted(listEntryId, itemName))
                     }
@@ -483,7 +487,7 @@ class ListViewModel @Inject constructor(
                 completingEntryIds.update { it - listEntryId }
             } else {
                 // Done -> Active: immediately uncheck
-                listEntryRepository.updateListEntryDoneStatus(listEntryId, false)
+                toggleListEntryDoneUseCase(listEntryId, false)
                     .onFailure { error ->
                         _events.emit(ListUiEvent.ShowError(UiMessage(R.string.list_error_update_item_failed, listOf(error.message.orEmpty()))))
                     }
@@ -493,7 +497,7 @@ class ListViewModel @Inject constructor(
 
     fun revertItemDone(listEntryId: String) {
         viewModelScope.launch {
-            listEntryRepository.updateListEntryDoneStatus(listEntryId, false)
+            toggleListEntryDoneUseCase(listEntryId, false)
                 .onFailure { error ->
                     _events.emit(ListUiEvent.ShowError(UiMessage(R.string.list_error_revert_item_failed, listOf(error.message.orEmpty()))))
                 }
@@ -575,36 +579,20 @@ class ListViewModel @Inject constructor(
             val household = uiState.value.household ?: return@launch
             sheetUi.update { it.copy(isAddInProgress = true) }
             when (selection) {
-                is AddSelection.Existing -> listEntryRepository.addToList(
+                is AddSelection.Existing -> fastAddEntryUseCase.addExisting(
                     householdId = household.id,
                     itemId = selection.item.id,
                     quantity = quantityText.toDoubleOrNull(),
                     unit = unit.ifBlank { null },
                     comment = comment.ifBlank { null }
                 )
-                is AddSelection.New -> itemRepository.createItem(
-                    Item(
-                        id = "",
-                        householdId = household.id,
-                        name = selection.name,
-                        notes = null,
-                        type = if (saveToCatalog) ItemType.PERMANENT else ItemType.ONE_TIME,
-                        defaultUnit = if (saveToCatalog) unit.ifBlank { null } else null,
-                        sortOrder = itemRepository.getMaxItemSortOrder(household.id) + 1f,
-                        createdAt = Instant.EPOCH,
-                        updatedAt = Instant.EPOCH
-                    )
-                ).fold(
-                    onSuccess = { created ->
-                        listEntryRepository.addToList(
-                            householdId = household.id,
-                            itemId = created.id,
-                            quantity = quantityText.toDoubleOrNull(),
-                            unit = unit.ifBlank { null },
-                            comment = comment.ifBlank { null }
-                        )
-                    },
-                    onFailure = { error -> Result.failure(error) }
+                is AddSelection.New -> fastAddEntryUseCase.createAndAdd(
+                    householdId = household.id,
+                    name = selection.name,
+                    saveToCatalog = saveToCatalog,
+                    quantity = quantityText.toDoubleOrNull(),
+                    unit = unit.ifBlank { null },
+                    comment = comment.ifBlank { null }
                 )
             }.onSuccess {
                 if (closeAfter) {
@@ -637,33 +625,18 @@ class ListViewModel @Inject constructor(
         viewModelScope.launch {
             val household = uiState.value.household ?: return@launch
             sheetUi.update { it.copy(isAddInProgress = true) }
-            val item = Item(
-                id = "",
+            fastAddEntryUseCase.createAndAdd(
                 householdId = household.id,
                 name = selection.name.trim(),
-                notes = null,
-                type = ItemType.PERMANENT,
-                defaultUnit = unit.ifBlank { null },
-                sortOrder = itemRepository.getMaxItemSortOrder(household.id) + 1f,
-                createdAt = Instant.EPOCH,
-                updatedAt = Instant.EPOCH
-            )
-            itemRepository.createItem(item).onSuccess { created ->
-                listEntryRepository.addToList(
-                    householdId = household.id,
-                    itemId = created.id,
-                    quantity = quantityText.toDoubleOrNull(),
-                    unit = unit.ifBlank { null },
-                    comment = comment.ifBlank { null }
-                ).onSuccess {
-                    dismissAddSheet()
-                    onCreated(created.id)
-                }.onFailure { error ->
-                    _events.emit(ListUiEvent.ShowError(UiMessage(R.string.list_error_add_item_failed, listOf(error.message.orEmpty()))))
-                    sheetUi.update { it.copy(isAddInProgress = false) }
-                }
+                saveToCatalog = true,
+                quantity = quantityText.toDoubleOrNull(),
+                unit = unit.ifBlank { null },
+                comment = comment.ifBlank { null }
+            ).onSuccess { result ->
+                dismissAddSheet()
+                result.item?.let { onCreated(it.id) }
             }.onFailure { error ->
-                _events.emit(ListUiEvent.ShowError(UiMessage(R.string.list_error_create_item_failed, listOf(error.message.orEmpty()))))
+                _events.emit(ListUiEvent.ShowError(UiMessage(R.string.list_error_add_item_failed, listOf(error.message.orEmpty()))))
                 sheetUi.update { it.copy(isAddInProgress = false) }
             }
         }

@@ -31,6 +31,9 @@ import net.marvinweber.simsli.domain.model.ItemType
 import net.marvinweber.simsli.domain.model.Store
 import net.marvinweber.simsli.domain.model.StoreGroup
 import net.marvinweber.simsli.domain.model.StoreSelection
+import net.marvinweber.simsli.domain.usecase.catalog.DeleteCatalogItemUseCase
+import net.marvinweber.simsli.domain.usecase.catalog.SaveCatalogItemResult
+import net.marvinweber.simsli.domain.usecase.catalog.SaveCatalogItemUseCase
 import net.marvinweber.simsli.domain.util.EffectiveStoreSet
 import net.marvinweber.simsli.ui.UiMessage
 import net.marvinweber.simsli.ui.components.WebTitleFetcher
@@ -102,7 +105,9 @@ class ItemDetailViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val listEntryRepository: ListEntryRepository,
     private val webTitleFetcher: WebTitleFetcher,
-    savedStateHandle: SavedStateHandle
+    savedStateHandle: SavedStateHandle,
+    private val saveCatalogItemUseCase: SaveCatalogItemUseCase = SaveCatalogItemUseCase(itemRepository, itemStoreRepository, listEntryRepository),
+    private val deleteCatalogItemUseCase: DeleteCatalogItemUseCase = DeleteCatalogItemUseCase(itemRepository)
 ) : ViewModel() {
 
     private val itemId: String? = savedStateHandle.get<String>("itemId")?.takeUnless { it.isBlank() }
@@ -259,108 +264,45 @@ class ItemDetailViewModel @Inject constructor(
                 _events.value = ItemDetailUiEvent.ShowError(UiMessage(R.string.common_error_no_household))
                 return@launch
             }
-            val trimmedName = name.trim()
-            if (trimmedName.isBlank()) {
+            if (name.trim().isBlank()) {
                 _events.value = ItemDetailUiEvent.ShowError(UiMessage(R.string.item_error_empty_name))
                 return@launch
             }
 
-            val existing = uiState.value.existingItem
-            if (!force) {
-                val match = itemRepository.findDuplicateOrSimilarItem(
-                    householdId = household.id,
-                    name = trimmedName,
-                    excludeItemId = existing?.id
-                )
-                if (match != null) {
-                    _events.value = ItemDetailUiEvent.ShowDuplicateWarning(
-                        matchedName = match.matchedName,
-                        matchType = match.type
-                    )
-                    return@launch
-                }
-            }
-
             isSaving.value = true
-            val currentLinks = _links.value
-            val trimmedUnit = defaultUnit?.trim()?.ifBlank { null }
-            val edits = priceEdits.value
-            if (existing == null) {
-                val item = Item(
-                    id = "",
-                    householdId = household.id,
-                    name = trimmedName,
-                    notes = notes.trim().ifBlank { null },
-                    type = type,
-                    categoryId = selectedCategoryId,
-                    defaultUnit = trimmedUnit,
-                    referenceSize = edits.effectiveReferenceSize(null),
-                    sortOrder = itemRepository.getMaxItemSortOrder(household.id) + 1f,
-                    links = currentLinks,
-                    createdAt = Instant.EPOCH,
-                    updatedAt = Instant.EPOCH
-                )
-                itemRepository.createItem(item)
-                    .onSuccess { created ->
-                        if (selection != StoreSelection()) {
-                            itemStoreRepository.saveStoreSelection(created.id, selection)
-                        }
-                        applyPriceEdits(created.id, edits)
-                        if (addToList) {
-                            val addResult = listEntryRepository.addToList(
-                                householdId = household.id,
-                                itemId = created.id,
-                                unit = trimmedUnit
-                            )
-                            if (addResult.isFailure) {
-                                isSaving.value = false
-                                val error = addResult.exceptionOrNull()
-                                _events.value = ItemDetailUiEvent.ShowError(
-                                    UiMessage(R.string.list_error_add_item_failed, listOf(error?.message.orEmpty()))
-                                )
-                                return@launch
-                            }
-                        }
-                        _events.value = ItemDetailUiEvent.NavigateBack
-                    }
-                    .onFailure { error ->
-                        isSaving.value = false
-                        _events.value = ItemDetailUiEvent.ShowError(UiMessage(R.string.item_error_create_failed, listOf(error.message.orEmpty())))
-                    }
-            } else {
-                itemRepository.updateItem(
-                    existing.copy(
-                        name = trimmedName,
-                        notes = notes.trim().ifBlank { null },
-                        type = type,
-                        categoryId = selectedCategoryId,
-                        defaultUnit = trimmedUnit,
-                        referenceSize = edits.effectiveReferenceSize(existing.referenceSize),
-                        links = currentLinks
-                    )
-                ).onSuccess {
-                    if (selection != uiState.value.existingSelection) {
-                        itemStoreRepository.saveStoreSelection(existing.id, selection)
-                    }
-                    applyPriceEdits(existing.id, edits)
-                    _events.value = ItemDetailUiEvent.NavigateBack
-                }.onFailure { error ->
+            when (val result = saveCatalogItemUseCase(
+                householdId = household.id,
+                existingItem = uiState.value.existingItem,
+                name = name,
+                notes = notes,
+                type = type,
+                categoryId = selectedCategoryId,
+                defaultUnit = defaultUnit,
+                selection = selection,
+                existingSelection = uiState.value.existingSelection,
+                links = _links.value,
+                priceEdits = priceEdits.value,
+                force = force,
+                addToList = addToList
+            )) {
+                is SaveCatalogItemResult.DuplicateWarning -> {
                     isSaving.value = false
-                    _events.value = ItemDetailUiEvent.ShowError(UiMessage(R.string.item_error_save_failed, listOf(error.message.orEmpty())))
+                    _events.value = ItemDetailUiEvent.ShowDuplicateWarning(
+                        matchedName = result.matchedName,
+                        matchType = result.matchType
+                    )
+                }
+                is SaveCatalogItemResult.Failure -> {
+                    isSaving.value = false
+                    val resId = if (uiState.value.existingItem == null) R.string.item_error_create_failed else R.string.item_error_save_failed
+                    _events.value = ItemDetailUiEvent.ShowError(UiMessage(resId, listOf(result.error.message.orEmpty())))
+                }
+                is SaveCatalogItemResult.Success -> {
+                    clearPriceEdits()
+                    _events.value = ItemDetailUiEvent.NavigateBack
                 }
             }
         }
-    }
-
-    /** Persists pending prices-screen edits alongside the item save (STORE-6). */
-    private suspend fun applyPriceEdits(targetItemId: String, edits: PriceEdits) {
-        if (edits.prices.isNotEmpty()) {
-            itemStoreRepository.savePrices(targetItemId, edits.prices)
-                .onFailure { error ->
-                    _events.value = ItemDetailUiEvent.ShowError(UiMessage(R.string.item_error_save_prices_failed, listOf(error.message.orEmpty())))
-                }
-        }
-        clearPriceEdits()
     }
 
     fun deleteItem() {
@@ -368,7 +310,7 @@ class ItemDetailViewModel @Inject constructor(
         if (isSaving.value) return
         viewModelScope.launch {
             isSaving.value = true
-            itemRepository.deleteItem(id)
+            deleteCatalogItemUseCase(id)
                 .onSuccess {
                     _events.value = ItemDetailUiEvent.NavigateBack
                 }

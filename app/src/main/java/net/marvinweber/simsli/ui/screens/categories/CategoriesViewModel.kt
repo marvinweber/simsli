@@ -19,6 +19,7 @@ import net.marvinweber.simsli.data.repository.HouseholdRepository
 import net.marvinweber.simsli.domain.model.Category
 import net.marvinweber.simsli.domain.model.Household
 import net.marvinweber.simsli.domain.util.SearchFold
+import net.marvinweber.simsli.domain.usecase.category.ReorderCategoriesUseCase
 import net.marvinweber.simsli.ui.UiMessage
 import java.time.Instant
 import java.util.UUID
@@ -42,7 +43,8 @@ sealed class CategoriesUiEvent {
 @HiltViewModel
 class CategoriesViewModel @Inject constructor(
     private val householdRepository: HouseholdRepository,
-    private val categoryRepository: CategoryRepository
+    private val categoryRepository: CategoryRepository,
+    private val reorderCategoriesUseCase: ReorderCategoriesUseCase = ReorderCategoriesUseCase(categoryRepository)
 ) : ViewModel() {
 
     /** The top-bar search query for the Categories sub-tab (SEARCH-1). */
@@ -167,54 +169,12 @@ class CategoriesViewModel @Inject constructor(
         // against the full list) — drag is disabled in the UI while searching.
         if (searchQuery.value.isNotBlank()) return
         viewModelScope.launch {
-            val original = uiState.value.categories
-            if (original.map { it.id } == reorderedCategories.map { it.id }) return@launch
-
-            // Check if exactly one item was moved (standard drag-and-drop scenario)
-            val movedItem = findSingleMovedItem(original, reorderedCategories)
-            if (movedItem != null) {
-                val targetIndex = reorderedCategories.indexOfFirst { it.id == movedItem.id }
-                val newSortOrder = computeGapSortOrder(reorderedCategories, targetIndex)
-                if (newSortOrder != null) {
-                    categoryRepository.updateCategorySortOrder(movedItem.id, newSortOrder)
-                        .onFailure { error ->
-                            _events.value = CategoriesUiEvent.ShowError(UiMessage(R.string.common_error_update_order_failed, listOf(error.message.orEmpty())))
-                        }
-                    return@launch
-                }
-            }
-
-            // Fallback for collapsed gaps or multi-item shifts: re-space with 1000f increments
-            val updates = reorderedCategories.mapIndexed { index, cat ->
-                cat.id to ((index + 1) * 1000f)
-            }
-            categoryRepository.reorderCategories(updates)
+            reorderCategoriesUseCase(uiState.value.categories, reorderedCategories)
                 .onFailure { error ->
-                    _events.value = CategoriesUiEvent.ShowError(UiMessage(R.string.common_error_update_order_failed, listOf(error.message.orEmpty())))
+                    _events.value = CategoriesUiEvent.ShowError(
+                        UiMessage(R.string.common_error_update_order_failed, listOf(error.message.orEmpty()))
+                    )
                 }
-        }
-    }
-
-    private fun findSingleMovedItem(original: List<Category>, reordered: List<Category>): Category? {
-        if (original.size != reordered.size) return null
-        return reordered.firstOrNull { item ->
-            val origWithoutItem = original.filter { it.id != item.id }.map { it.id }
-            val reorderedWithoutItem = reordered.filter { it.id != item.id }.map { it.id }
-            origWithoutItem == reorderedWithoutItem
-        }
-    }
-
-    private fun computeGapSortOrder(list: List<Category>, targetIndex: Int): Float? {
-        if (list.size <= 1) return null
-        return when (targetIndex) {
-            0 -> list[1].sortOrder - 1000f
-            list.lastIndex -> list[list.lastIndex - 1].sortOrder + 1000f
-            else -> {
-                val prev = list[targetIndex - 1].sortOrder
-                val next = list[targetIndex + 1].sortOrder
-                val diff = next - prev
-                if (diff > 0.001f) prev + diff / 2f else null
-            }
         }
     }
 
