@@ -9,7 +9,7 @@ This document tracks progress on modularizing oversized files and implementing k
 - [ ] **Phase 1: High-Impact UI Screen Modularization (>1k Lines)**
   - [x] 1.1 `ItemDetailScreen.kt` (1,563 lines → 544 lines)
   - [x] 1.2 `ListScreen.kt` (1,562 lines → 397 lines)
-  - [ ] 1.3 `StoresScreen.kt` (1,138 lines → ~450 lines)
+  - [x] 1.3 `StoresScreen.kt` (1,138 lines → 217 lines)
   - [ ] 1.4 `SettingsScreen.kt` (1,020 lines → ~200 lines)
 - [ ] **Phase 2: Secondary Large Screen Modularization (~500–900 Lines)**
   - [ ] 2.1 `HouseholdScreen.kt` (904 lines → ~350 lines)
@@ -74,19 +74,20 @@ Extracted quick-add bottom sheet, filter bar with multi-level dropdowns, swipeab
 
 ---
 
-### 1.3 [`StoresScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/stores/StoresScreen.kt) (1,138 lines)
-Over 50% of this file (~570 lines) consists of dialogs, notably the custom category drag-and-drop reordering dialog.
+### 1.3 [`StoresScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/stores/StoresScreen.kt) (1,138 lines → 217 lines)
+Extracted store category aisle ordering dialog, store/group form dialogs, and draggable store list rows.
 
-- [ ] **1.3.1 Extract Store Edit Dialog**
+- [x] **1.3.1 Extract Store Edit Dialog**
   - Target: `app/src/main/java/net/marvinweber/simsli/ui/screens/stores/dialogs/StoreEditDialog.kt`
-  - Move: `StoreEditDialog`, `CheckedCategoryRow`, `UncheckedCategoryRow` (~320 lines).
-- [ ] **1.3.2 Extract Store & Group Form Dialogs**
+  - Moved: `StoreEditDialog`, `CheckedCategoryRow`, `UncheckedCategoryRow` (320 lines).
+- [x] **1.3.2 Extract Store & Group Form Dialogs**
   - Target: `app/src/main/java/net/marvinweber/simsli/ui/screens/stores/dialogs/StoreFormDialogs.kt`
-  - Move: `AddStoreDialog`, `StoreFormDialog`, `GroupDialog`, `DeleteStoreDialog`, `DeleteGroupDialog` (~250 lines).
-- [ ] **1.3.3 Extract Store Rows**
+  - Moved: `AddStoreDialog`, `StoreFormDialog`, `GroupDialog`, `DeleteStoreDialog`, `DeleteGroupDialog` (220 lines).
+- [x] **1.3.3 Extract Store Rows**
   - Target: `app/src/main/java/net/marvinweber/simsli/ui/screens/stores/components/StoreRows.kt`
-  - Move: `StoresList`, `GroupRow`, `StoreRow` (~220 lines).
-- [ ] **1.3.4 Verification**
+  - Moved: `StoresList`, `GroupRow`, `StoreRow` (310 lines).
+- [x] **1.3.4 Verification**
+  - Ran `:app:testFossDebugUnitTest` (all passed).
   - Run `:app:testDebugUnitTest`.
   - Verify store CRUD and category ordering on emulator.
 
