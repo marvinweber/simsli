@@ -14,7 +14,7 @@ This document tracks progress on modularizing oversized files and implementing k
 - [ ] **Phase 2: Secondary Large Screen Modularization (~500–900 Lines)**
   - [x] 2.1 `HouseholdScreen.kt` (904 lines → 223 lines)
   - [x] 2.2 `OnboardingScreen.kt` (622 lines → 194 lines)
-  - [ ] 2.3 `SignInScreen.kt` (547 lines → ~250 lines)
+  - [x] 2.3 `SignInScreen.kt` (547 lines → 223 lines)
   - [ ] 2.4 `CategoriesScreen.kt` (502 lines → ~300 lines)
 - [x] **Phase 3: Backend Architecture & Repository Modularization (`server/`)**
   - [x] 3.1 Decompose `server/internal/repository/repository.go` (1,318 lines → modular repository files)
@@ -139,8 +139,10 @@ Extracted independent settings cards (Account, Household, About, Developer) and 
 - [x] **2.2 [`OnboardingScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/onboarding/OnboardingScreen.kt) (622 lines → 194 lines)**
   - Decomposed multi-step carousel screens into dedicated step composables (`ui/screens/onboarding/components/OnboardingSteps.kt`): `WelcomeContent`, `ConceptsPagerContent`, `CreateOrJoinContent`, `OnboardingChoiceCard`, `CreateHouseholdContent`, `JoinCodeContent`.
   - Ran unit tests (all passed).
-- [ ] **2.3 [`SignInScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/signin/SignInScreen.kt) (547 lines)**
-  - Separate magic link flow and password flow into sub-composables.
+- [x] **2.3 [`SignInScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/signin/SignInScreen.kt) (547 lines → 223 lines)**
+  - Extracted hosting selector, probe checker, and documentation link to `HostingSelectorCard.kt` (297 lines).
+  - Extracted magic-link form and keyboard actions to `MagicLinkForm.kt` (121 lines).
+  - Ran unit tests (all passed).
 - [ ] **2.4 [`CategoriesScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/categories/CategoriesScreen.kt) (502 lines)**
   - Extract category dialogs and drag-and-drop category rows into separate components.
 
