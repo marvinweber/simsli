@@ -16,20 +16,22 @@ This document tracks progress on modularizing oversized files and implementing k
   - [ ] 2.2 `OnboardingScreen.kt` (622 lines → ~300 lines)
   - [ ] 2.3 `SignInScreen.kt` (547 lines → ~250 lines)
   - [ ] 2.4 `CategoriesScreen.kt` (502 lines → ~300 lines)
-- [ ] **Phase 3: Backend Architecture & Repository Modularization (`server/`)**
-  - [ ] 3.1 Decompose `server/internal/repository/repository.go` (1,318 lines → modular repository files)
-    - `auth_repository.go` (users, tokens, magic links, ~280 lines)
-    - `household_repository.go` (households, memberships, invites, stats, ~340 lines)
-    - `sync_repository.go` (`GetDeltas` queries and `Flush` batch upserts, ~550 lines)
-    - `admin_repository.go` (table browsing, diagnostics, ~100 lines)
-    - `repository.go` (core struct, constructor, time utilities, ~50 lines)
-  - [ ] 3.2 Decompose `server/internal/service/service.go` (489 lines → domain service files)
-    - `auth_service.go` (magic links, verification, refresh, logout)
-    - `household_service.go` (household CRUD, member checks, invites)
-    - `sync_service.go` (delta transport & realtime broadcast hooks)
-    - `service.go` (service struct constructor & common dependencies)
-  - [ ] 3.3 Database Indexing & Performance Optimizations
-    - Add missing index on `refresh_tokens(user_id)` and `magic_links(email)` for high-frequency token queries
+- [x] **Phase 3: Backend Architecture & Repository Modularization (`server/`)**
+  - [x] 3.1 Decompose `server/internal/repository/repository.go` (1,318 lines → modular repository files)
+    - `auth_repository.go` (users, tokens, magic links, 268 lines)
+    - `household_repository.go` (households, memberships, invites, stats, 370 lines)
+    - `sync_repository.go` (`GetDeltas` queries and `Flush` batch upserts, 572 lines)
+    - `admin_repository.go` (table browsing, diagnostics, 102 lines)
+    - `repository.go` (core struct, constructor, time utilities, 43 lines)
+  - [x] 3.2 Decompose `server/internal/service/service.go` (489 lines → domain service files)
+    - `auth_service.go` (magic links, verification, refresh, logout, 203 lines)
+    - `household_service.go` (household CRUD, member checks, invites, 166 lines)
+    - `sync_service.go` (delta transport & realtime broadcast hooks, 54 lines)
+    - `admin_service.go` (usage overview, table browsing, 30 lines)
+    - `service.go` (service struct constructor & common dependencies, 65 lines)
+  - [x] 3.3 Database Indexing & Performance Optimizations
+    - Added migration `000009_add_token_indexes.up.sql` / `.down.sql` with indexes on `refresh_tokens(user_id)` and `magic_links(email)`
+    - All 14 server test suites passed (100% pass rate)
 - [ ] **Phase 4: Domain Layer & Use Case Introductions (Android)**
   - [ ] 4.1 Shopping List Use Cases (decouple `ListViewModel` from 8 repositories)
   - [ ] 4.2 Catalog Item Use Cases (decouple `ItemDetailViewModel`)
@@ -147,43 +149,44 @@ Extracted independent settings cards (Account, Household, About, Developer) and 
 
 The Simsli Go server (`server/`) provides SQLite & PostgreSQL backend hosting, authentication, multi-household sync, and Realtime WebSocket notifications.
 
-### 3.1 [`repository.go`](file:///Users/marvinweber/dev/simsli/server/internal/repository/repository.go) (1,318 lines -> modular domain repositories)
-At 1,318 lines, this is currently the largest single file in the entire repository. Because Go packages share methods across files on the same receiver `(r *Repository)`, it can be decomposed cleanly into focused files within `package repository` with zero breaking changes to callers or the service layer:
+### 3.1 [`repository.go`](file:///Users/marvinweber/dev/simsli/server/internal/repository/repository.go) (1,318 lines → modular domain repositories)
+Decomposed cleanly into focused files within `package repository` with zero breaking changes to callers or the service layer:
 
-- [ ] **3.1.1 Extract Auth & User Repository**
-  - Target: `server/internal/repository/auth_repository.go` (~280 lines)
-  - Move: `GetUserByEmail`, `GetUserByID`, `CreateUser`, `ListUsers`, `CountUsers`, `TouchUserVersion`, `GetVersionDistribution`, `GetMonthlyActivity`, `CountUsersSeenSince`, `CreateMagicLink`, `GetMagicLink`, `MarkMagicLinkUsed`, `ListPendingMagicLinks`, `CreateRefreshToken`, `GetRefreshToken`, `RevokeRefreshToken`.
-- [ ] **3.1.2 Extract Household & Member Repository**
-  - Target: `server/internal/repository/household_repository.go` (~340 lines)
-  - Move: `CreateHouseholdWithOwner`, `AddHouseholdMember`, `GetHousehold`, `ListHouseholds`, `CountHouseholds`, `GetUserMemberships`, `GetHouseholdMembers`, `IsHouseholdMember`, `IsHouseholdOwner`, `RemoveHouseholdMember`, `SoftDeleteHousehold`, `UpdateHousehold`, `GetHouseholdStats`, `CreateInviteToken`, `GetInviteToken`, `AcceptInvite`.
-- [ ] **3.1.3 Extract Sync & Delta Repository**
-  - Target: `server/internal/repository/sync_repository.go` (~550 lines)
-  - Move: `GetDeltas` (delta queries for all 8 entities) and `Flush` (bulk transaction execution, upserts, conflict resolution).
-- [ ] **3.1.4 Extract Admin & Diagnostics Repository**
-  - Target: `server/internal/repository/admin_repository.go` (~100 lines)
-  - Move: `GetDatabaseDriver`, `BrowseTable`.
-- [ ] **3.1.5 Retain Core `repository.go`**
-  - Retain `Repository` struct, `New` constructor, time formatting and null parsing helpers (~50 lines).
+- [x] **3.1.1 Extract Auth & User Repository**
+  - Target: `server/internal/repository/auth_repository.go` (268 lines)
+  - Moved: `GetUserByEmail`, `GetUserByID`, `CreateUser`, `ListUsers`, `CountUsers`, `TouchUserVersion`, `GetVersionDistribution`, `GetMonthlyActivity`, `CountUsersSeenSince`, `CreateMagicLink`, `GetMagicLink`, `MarkMagicLinkUsed`, `ListPendingMagicLinks`, `CreateRefreshToken`, `GetRefreshToken`, `RevokeRefreshToken`.
+- [x] **3.1.2 Extract Household & Member Repository**
+  - Target: `server/internal/repository/household_repository.go` (370 lines)
+  - Moved: `CreateHouseholdWithOwner`, `AddHouseholdMember`, `GetHousehold`, `ListHouseholds`, `CountHouseholds`, `GetUserMemberships`, `GetHouseholdMembers`, `IsHouseholdMember`, `IsHouseholdOwner`, `RemoveHouseholdMember`, `SoftDeleteHousehold`, `UpdateHousehold`, `GetHouseholdStats`, `CreateInviteToken`, `GetInviteToken`, `AcceptInvite`.
+- [x] **3.1.3 Extract Sync & Delta Repository**
+  - Target: `server/internal/repository/sync_repository.go` (572 lines)
+  - Moved: `GetDeltas` (delta queries for all 8 entities) and `Flush` (bulk transaction execution, upserts, conflict resolution).
+- [x] **3.1.4 Extract Admin & Diagnostics Repository**
+  - Target: `server/internal/repository/admin_repository.go` (102 lines)
+  - Moved: `GetDatabaseDriver`, `BrowseTable`.
+- [x] **3.1.5 Retain Core `repository.go`**
+  - Retained `Repository` struct, `New` constructor, time formatting and null parsing helpers (43 lines).
 
-### 3.2 [`service.go`](file:///Users/marvinweber/dev/simsli/server/internal/service/service.go) (489 lines -> domain services)
-- [ ] **3.2.1 Extract Auth Service**
-  - Target: `server/internal/service/auth_service.go` (`RequestMagicLink`, `VerifyMagicLink`, `RefreshTokens`, `Logout`, `ReportVersion`).
-- [ ] **3.2.2 Extract Household Service**
-  - Target: `server/internal/service/household_service.go` (`CreateHousehold`, `GetHousehold`, `UpdateHousehold`, `GetMembers`, `RemoveMember`, `CreateInvite`, `AcceptInvite`, `GetHouseholdStats`).
-- [ ] **3.2.3 Extract Sync Service**
-  - Target: `server/internal/service/sync_service.go` (`GetDeltas`, `Flush` with Realtime websocket broadcasting).
-- [ ] **3.2.4 Retain Core `service.go`**
-  - Retain `Service` constructor, email/billing references, and package-level error types.
+### 3.2 [`service.go`](file:///Users/marvinweber/dev/simsli/server/internal/service/service.go) (489 lines → domain services)
+- [x] **3.2.1 Extract Auth Service**
+  - Target: `server/internal/service/auth_service.go` (`RequestMagicLink`, `VerifyMagicLink`, `RefreshTokens`, `Logout`, `ReportVersion`, `ListUsers`, `AdminCreateUser`, 203 lines).
+- [x] **3.2.2 Extract Household Service**
+  - Target: `server/internal/service/household_service.go` (`CreateHousehold`, `GetHousehold`, `UpdateHousehold`, `GetMembers`, `RemoveMember`, `CreateInvite`, `AcceptInvite`, `GetHouseholdStats`, `ListHouseholds`, 166 lines).
+- [x] **3.2.3 Extract Sync Service**
+  - Target: `server/internal/service/sync_service.go` (`GetDeltas`, `Flush` with Realtime websocket broadcasting, 54 lines).
+- [x] **3.2.4 Extract Admin Service & Retain Core `service.go`**
+  - Target: `server/internal/service/admin_service.go` (`GetUsageOverview`, `BrowseTable`, 30 lines).
+  - Retained `Service` constructor, email/billing references, and package-level error types (65 lines).
 
 ### 3.3 Database Indexing & Performance Optimizations
-- [ ] **3.3.1 Add Migration for High-Frequency Auth Token Lookups**
+- [x] **3.3.1 Add Migration for High-Frequency Auth Token Lookups**
   - Migration: `000009_add_token_indexes.up.sql`
-  - Add index `idx_refresh_tokens_user ON refresh_tokens(user_id)` to speed up token revoking/refreshing.
-  - Add index `idx_magic_links_email ON magic_links(email)` to optimize magic link lookups.
-  - Update `000009_add_token_indexes.down.sql` for rollback support.
-- [ ] **3.3.2 Verification**
-  - Run `cd server && go test -v -count=1 ./...`
-  - Ensure all server unit tests and migration tests pass.
+  - Added index `idx_refresh_tokens_user ON refresh_tokens(user_id)` to speed up token revoking/refreshing.
+  - Added index `idx_magic_links_email ON magic_links(email)` to optimize magic link lookups.
+  - Updated `000009_add_token_indexes.down.sql` for rollback support.
+- [x] **3.3.2 Verification**
+  - Ran `cd server && go test -v -count=1 ./...`
+  - All 14 server unit test suites passed (100% pass rate).
 
 ---
 
