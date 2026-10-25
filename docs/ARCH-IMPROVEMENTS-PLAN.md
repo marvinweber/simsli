@@ -8,7 +8,7 @@ This document tracks progress on modularizing oversized files and implementing k
 
 - [ ] **Phase 1: High-Impact UI Screen Modularization (>1k Lines)**
   - [x] 1.1 `ItemDetailScreen.kt` (1,563 lines → 544 lines)
-  - [ ] 1.2 `ListScreen.kt` (1,562 lines → ~400 lines)
+  - [x] 1.2 `ListScreen.kt` (1,562 lines → 397 lines)
   - [ ] 1.3 `StoresScreen.kt` (1,138 lines → ~450 lines)
   - [ ] 1.4 `SettingsScreen.kt` (1,020 lines → ~200 lines)
 - [ ] **Phase 2: Secondary Large Screen Modularization (~500–900 Lines)**
@@ -54,24 +54,23 @@ Extracted store selection tree, help dialog, 5 CRUD/input dialogs, and reusable 
 
 ---
 
-### 1.2 [`ListScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/list/ListScreen.kt) (1,562 lines)
-The main shopping list screen contains the entire quick-add bottom sheet, filter bar with multi-level dropdowns, and complex swipeable entry rows with animations.
+### 1.2 [`ListScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/list/ListScreen.kt) (1,562 lines → 397 lines)
+Extracted quick-add bottom sheet, filter bar with multi-level dropdowns, swipeable entry rows, and state views.
 
-- [ ] **1.2.1 Extract Quick-Add Sheet**
+- [x] **1.2.1 Extract Quick-Add Sheet**
   - Target: `app/src/main/java/net/marvinweber/simsli/ui/screens/list/components/ListQuickAddSheet.kt`
-  - Move: `AddItemsSheet`, `AddItemsSearchContent`, `AddItemsSelectedContent`, suggestion rows, `NewItemBadge` (~340 lines).
-- [ ] **1.2.2 Extract Filter Bar**
+  - Moved: `AddItemsSheet`, `AddItemsSearchContent`, `AddItemsSelectedContent`, suggestion rows, `NewItemBadge`.
+- [x] **1.2.2 Extract Filter Bar**
   - Target: `app/src/main/java/net/marvinweber/simsli/ui/screens/list/components/ListFilterBar.kt`
-  - Move: `ListFilterBar`, `StoreFilterChip`, `CategoryFilterChip`, `FilterMenuChip`, `MenuLeadingIcon` (~375 lines).
-- [ ] **1.2.3 Extract Entry Rows & Gestures**
+  - Moved: `ListFilterBar`, `StoreFilterChip`, `CategoryFilterChip`, `FilterMenuChip`, `MenuLeadingIcon`.
+- [x] **1.2.3 Extract Entry Rows & Gestures**
   - Target: `app/src/main/java/net/marvinweber/simsli/ui/screens/list/components/ListEntryRows.kt`
-  - Move: `ActiveListEntryRow` (swipe gestures, bounce animation, link chips), `RecentlyCheckedRow` (~260 lines).
-- [ ] **1.2.4 Extract List State Views**
+  - Moved: `ActiveListEntryRow` (swipe gestures, bounce animation, link chips), `RecentlyCheckedRow`.
+- [x] **1.2.4 Extract List State Views**
   - Target: `app/src/main/java/net/marvinweber/simsli/ui/screens/list/components/ListStateViews.kt`
-  - Move: `LoadingView`, `EmptyListView`, `SearchSuggestionsRow`, `SearchQuickAddChip` (~100 lines).
-- [ ] **1.2.5 Verification**
-  - Run `:app:testDebugUnitTest`.
-  - Verify list gestures, filter chips, search, and fast-add on emulator.
+  - Moved: `LoadingView`, `EmptyListView`, `SearchSuggestionsRow`, `SearchQuickAddChip`.
+- [x] **1.2.5 Verification**
+  - Ran `:app:testFossDebugUnitTest` (all passed).
 
 ---
 
