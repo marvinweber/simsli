@@ -6,11 +6,11 @@ This document tracks progress on modularizing oversized files and implementing k
 
 ## Progress Overview
 
-- [ ] **Phase 1: High-Impact UI Screen Modularization (>1k Lines)**
+- [x] **Phase 1: High-Impact UI Screen Modularization (>1k Lines)**
   - [x] 1.1 `ItemDetailScreen.kt` (1,563 lines → 544 lines)
   - [x] 1.2 `ListScreen.kt` (1,562 lines → 397 lines)
   - [x] 1.3 `StoresScreen.kt` (1,138 lines → 217 lines)
-  - [ ] 1.4 `SettingsScreen.kt` (1,020 lines → ~200 lines)
+  - [x] 1.4 `SettingsScreen.kt` (1,020 lines → 206 lines)
 - [ ] **Phase 2: Secondary Large Screen Modularization (~500–900 Lines)**
   - [ ] 2.1 `HouseholdScreen.kt` (904 lines → ~350 lines)
   - [ ] 2.2 `OnboardingScreen.kt` (622 lines → ~300 lines)
@@ -93,23 +93,23 @@ Extracted store category aisle ordering dialog, store/group form dialogs, and dr
 
 ---
 
-### 1.4 [`SettingsScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/settings/SettingsScreen.kt) (1,020 lines)
-A single monolithic 900-line composable combining all settings modules and dialogs.
+### 1.4 [`SettingsScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/settings/SettingsScreen.kt) (1,020 lines → 206 lines)
+Extracted independent settings cards (Account, Household, About, Developer) and confirmation dialogs.
 
-- [ ] **1.4.1 Extract Settings Cards**
-  - Target: `app/src/main/java/net/marvinweber/simsli/ui/screens/settings/components/`
-  - Extract `AccountSettingsCard.kt` (auth, sign in / switch account, user info).
-  - Extract `HouseholdSettingsCard.kt` (summary card, member avatars, navigation to Household screen).
-  - Extract `SyncSettingsCard.kt` (status indicator, relative sync time, manual sync action).
-  - Extract `StatisticsTeaserCard.kt` (preview card leading to statistics screen).
-  - Extract `DebugSettingsCard.kt` (developer options, seed demo data, database inspection).
-  - Extract `AboutSettingsCard.kt` (version, licenses, privacy policy, legal links).
-- [ ] **1.4.2 Extract Settings Dialogs**
+- [x] **1.4.1 Extract Settings Dialogs**
   - Target: `app/src/main/java/net/marvinweber/simsli/ui/screens/settings/dialogs/SettingsDialogs.kt`
-  - Move: Sign-out confirmation, account deletion, demo seed confirmation (~120 lines).
-- [ ] **1.4.3 Verification**
-  - Run `:app:testDebugUnitTest`.
-  - Verify all settings sections and debug actions on emulator.
+  - Moved: `SignOutConfirmDialog`, `SeedDemoConfirmDialog` (70 lines).
+- [x] **1.4.2 Extract Settings Section Header & Account Card**
+  - Targets: `ui/screens/settings/components/SettingsSectionHeader.kt`, `ui/screens/settings/components/AccountSettingsCard.kt`
+  - Moved: `SettingsSectionHeader`, `SignedInAccountCard`, `SignedOutAccountCard` (140 lines).
+- [x] **1.4.3 Extract Household & Sync Cards**
+  - Target: `app/src/main/java/net/marvinweber/simsli/ui/screens/settings/components/HouseholdSettingsCard.kt`
+  - Moved: `HouseholdSettingsCard` (150 lines).
+- [x] **1.4.4 Extract About & Developer Cards**
+  - Targets: `ui/screens/settings/components/AboutSettingsCard.kt`, `ui/screens/settings/components/DeveloperSettingsCard.kt`
+  - Moved: `AboutSettingsCard` (endpoint health, changelog, privacy, guide replay) and `DeveloperSettingsCards` (370 lines + 120 lines).
+- [x] **1.4.5 Verification**
+  - Ran `:app:testFossDebugUnitTest` (all passed).
 
 ---
 
