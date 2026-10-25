@@ -16,22 +16,37 @@ This document tracks progress on modularizing oversized files and implementing k
   - [ ] 2.2 `OnboardingScreen.kt` (622 lines → ~300 lines)
   - [ ] 2.3 `SignInScreen.kt` (547 lines → ~250 lines)
   - [ ] 2.4 `CategoriesScreen.kt` (502 lines → ~300 lines)
-- [ ] **Phase 3: Domain Layer & Use Case Introductions**
-  - [ ] 3.1 Shopping List Use Cases (decouple `ListViewModel` from 8 repositories)
-  - [ ] 3.2 Catalog Item Use Cases (decouple `ItemDetailViewModel`)
-  - [ ] 3.3 Household & Sync Use Cases (decouple `SettingsViewModel`)
-- [ ] **Phase 4: Sync Pipeline Decomposition (`SyncManager.kt`)**
-  - [ ] 4.1 Extract Outbox Pusher (`OutboxPusher`)
-  - [ ] 4.2 Extract Delta Puller (`DeltaPuller`)
-  - [ ] 4.3 Extract Garbage Collection Worker (`EntryGarbageCollector`)
-- [ ] **Phase 5: Intensive End-to-End Verification & Merge**
-  - [ ] 5.1 Full Unit & Architecture Test Suite (`testFossDebugUnitTest`, `testPlayDebugUnitTest`)
-  - [ ] 5.2 Device/Emulator Smoke Test: Shopping List operations (add, check off, filter by store/category, search, fast-add sheet)
-  - [ ] 5.3 Device/Emulator Smoke Test: Catalog item CRUD & store/group selection tree
-  - [ ] 5.4 Device/Emulator Smoke Test: Stores & Categories management (create, reorder, group hierarchy)
-  - [ ] 5.5 Device/Emulator Smoke Test: Settings & Account flows (sync trigger, statistics, demo seed)
-  - [ ] 5.6 Wear OS companion compatibility check
-  - [ ] 5.7 Final review & merge to `main`
+- [ ] **Phase 3: Backend Architecture & Repository Modularization (`server/`)**
+  - [ ] 3.1 Decompose `server/internal/repository/repository.go` (1,318 lines → modular repository files)
+    - `auth_repository.go` (users, tokens, magic links, ~280 lines)
+    - `household_repository.go` (households, memberships, invites, stats, ~340 lines)
+    - `sync_repository.go` (`GetDeltas` queries and `Flush` batch upserts, ~550 lines)
+    - `admin_repository.go` (table browsing, diagnostics, ~100 lines)
+    - `repository.go` (core struct, constructor, time utilities, ~50 lines)
+  - [ ] 3.2 Decompose `server/internal/service/service.go` (489 lines → domain service files)
+    - `auth_service.go` (magic links, verification, refresh, logout)
+    - `household_service.go` (household CRUD, member checks, invites)
+    - `sync_service.go` (delta transport & realtime broadcast hooks)
+    - `service.go` (service struct constructor & common dependencies)
+  - [ ] 3.3 Database Indexing & Performance Optimizations
+    - Add missing index on `refresh_tokens(user_id)` and `magic_links(email)` for high-frequency token queries
+- [ ] **Phase 4: Domain Layer & Use Case Introductions (Android)**
+  - [ ] 4.1 Shopping List Use Cases (decouple `ListViewModel` from 8 repositories)
+  - [ ] 4.2 Catalog Item Use Cases (decouple `ItemDetailViewModel`)
+  - [ ] 4.3 Household & Sync Use Cases (decouple `SettingsViewModel`)
+- [ ] **Phase 5: Sync Pipeline Decomposition (`SyncManager.kt`)**
+  - [ ] 5.1 Extract Outbox Pusher (`OutboxPusher`)
+  - [ ] 5.2 Extract Delta Puller (`DeltaPuller`)
+  - [ ] 5.3 Extract Garbage Collection Worker (`EntryGarbageCollector`)
+- [ ] **Phase 6: Intensive End-to-End Verification & Merge**
+  - [ ] 6.1 Full Server Test Suite (`cd server && go test -v ./...`)
+  - [ ] 6.2 Full Android Unit Test Suite (`testFossDebugUnitTest`, `testPlayDebugUnitTest`)
+  - [ ] 6.3 Device/Emulator Smoke Test: Shopping List operations (add, check off, filter by store/category, search, fast-add sheet)
+  - [ ] 6.4 Device/Emulator Smoke Test: Catalog item CRUD & store/group selection tree
+  - [ ] 6.5 Device/Emulator Smoke Test: Stores & Categories management (create, reorder, group hierarchy)
+  - [ ] 6.6 Device/Emulator Smoke Test: Settings, Account & Household flows (sync trigger, statistics, demo seed)
+  - [ ] 6.7 Wear OS companion compatibility check
+  - [ ] 6.8 Final review & merge to `main`
 
 ---
 
@@ -128,67 +143,113 @@ Extracted independent settings cards (Account, Household, About, Developer) and 
 
 ---
 
-## Phase 3: Domain Layer & Use Case Introductions
+## Phase 3: Backend Architecture & Repository Modularization (`server/`)
+
+The Simsli Go server (`server/`) provides SQLite & PostgreSQL backend hosting, authentication, multi-household sync, and Realtime WebSocket notifications.
+
+### 3.1 [`repository.go`](file:///Users/marvinweber/dev/simsli/server/internal/repository/repository.go) (1,318 lines -> modular domain repositories)
+At 1,318 lines, this is currently the largest single file in the entire repository. Because Go packages share methods across files on the same receiver `(r *Repository)`, it can be decomposed cleanly into focused files within `package repository` with zero breaking changes to callers or the service layer:
+
+- [ ] **3.1.1 Extract Auth & User Repository**
+  - Target: `server/internal/repository/auth_repository.go` (~280 lines)
+  - Move: `GetUserByEmail`, `GetUserByID`, `CreateUser`, `ListUsers`, `CountUsers`, `TouchUserVersion`, `GetVersionDistribution`, `GetMonthlyActivity`, `CountUsersSeenSince`, `CreateMagicLink`, `GetMagicLink`, `MarkMagicLinkUsed`, `ListPendingMagicLinks`, `CreateRefreshToken`, `GetRefreshToken`, `RevokeRefreshToken`.
+- [ ] **3.1.2 Extract Household & Member Repository**
+  - Target: `server/internal/repository/household_repository.go` (~340 lines)
+  - Move: `CreateHouseholdWithOwner`, `AddHouseholdMember`, `GetHousehold`, `ListHouseholds`, `CountHouseholds`, `GetUserMemberships`, `GetHouseholdMembers`, `IsHouseholdMember`, `IsHouseholdOwner`, `RemoveHouseholdMember`, `SoftDeleteHousehold`, `UpdateHousehold`, `GetHouseholdStats`, `CreateInviteToken`, `GetInviteToken`, `AcceptInvite`.
+- [ ] **3.1.3 Extract Sync & Delta Repository**
+  - Target: `server/internal/repository/sync_repository.go` (~550 lines)
+  - Move: `GetDeltas` (delta queries for all 8 entities) and `Flush` (bulk transaction execution, upserts, conflict resolution).
+- [ ] **3.1.4 Extract Admin & Diagnostics Repository**
+  - Target: `server/internal/repository/admin_repository.go` (~100 lines)
+  - Move: `GetDatabaseDriver`, `BrowseTable`.
+- [ ] **3.1.5 Retain Core `repository.go`**
+  - Retain `Repository` struct, `New` constructor, time formatting and null parsing helpers (~50 lines).
+
+### 3.2 [`service.go`](file:///Users/marvinweber/dev/simsli/server/internal/service/service.go) (489 lines -> domain services)
+- [ ] **3.2.1 Extract Auth Service**
+  - Target: `server/internal/service/auth_service.go` (`RequestMagicLink`, `VerifyMagicLink`, `RefreshTokens`, `Logout`, `ReportVersion`).
+- [ ] **3.2.2 Extract Household Service**
+  - Target: `server/internal/service/household_service.go` (`CreateHousehold`, `GetHousehold`, `UpdateHousehold`, `GetMembers`, `RemoveMember`, `CreateInvite`, `AcceptInvite`, `GetHouseholdStats`).
+- [ ] **3.2.3 Extract Sync Service**
+  - Target: `server/internal/service/sync_service.go` (`GetDeltas`, `Flush` with Realtime websocket broadcasting).
+- [ ] **3.2.4 Retain Core `service.go`**
+  - Retain `Service` constructor, email/billing references, and package-level error types.
+
+### 3.3 Database Indexing & Performance Optimizations
+- [ ] **3.3.1 Add Migration for High-Frequency Auth Token Lookups**
+  - Migration: `000009_add_token_indexes.up.sql`
+  - Add index `idx_refresh_tokens_user ON refresh_tokens(user_id)` to speed up token revoking/refreshing.
+  - Add index `idx_magic_links_email ON magic_links(email)` to optimize magic link lookups.
+  - Update `000009_add_token_indexes.down.sql` for rollback support.
+- [ ] **3.3.2 Verification**
+  - Run `cd server && go test -v -count=1 ./...`
+  - Ensure all server unit tests and migration tests pass.
+
+---
+
+## Phase 4: Domain Layer & Use Case Introductions (Android)
 
 *Convention in `AGENTS.md`: "No business logic in Composables or ViewModels — use UseCases".*
 
 Currently, ViewModels inject up to 8 repositories directly and handle complex cross-table business logic inline.
 
-- [ ] **3.1 Shopping List Use Cases**
+- [ ] **4.1 Shopping List Use Cases**
   - `ToggleListEntryDoneUseCase` (toggles done, records monthly stats, marks seen, schedules sync).
   - `FastAddEntryUseCase` (validates catalog presence, creates one-time or permanent item, creates entry).
   - `ReorderCategoriesUseCase` (gap-based recalculation without full re-indexing).
-- [ ] **3.2 Catalog Item Use Cases**
+- [ ] **4.2 Catalog Item Use Cases**
   - `SaveCatalogItemUseCase` (duplicate/similarity checks, stores reconciliation, price edits, optional list addition).
   - `DeleteCatalogItemUseCase` (cascades entry deletion, store link deletion, soft deletes).
-- [ ] **3.3 Household & Sync Use Cases**
+- [ ] **4.3 Household & Sync Use Cases**
   - `AdoptHouseholdUseCase` (first sync offline adoption RPC call).
   - `JoinHouseholdUseCase` (invite token validation, old household cleanup, adopt new).
 
 ---
 
-## Phase 4: Sync Pipeline Decomposition ([`SyncManager.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/data/sync/SyncManager.kt) - 827 lines)
+## Phase 5: Sync Pipeline Decomposition ([`SyncManager.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/data/sync/SyncManager.kt) - 827 lines)
 
 Currently, `SyncManager` handles multiple distinct responsibilities in a single class.
 
-- [ ] **4.1 Extract Outbox Pusher (`OutboxPusher`)**
+- [ ] **5.1 Extract Outbox Pusher (`OutboxPusher`)**
   - Topological entity dependency sorting (`HOUSEHOLD` → `STORE_GROUP` → `STORE` → `CATEGORY` → `ITEM` → `LIST_ENTRY`).
   - Outbox row fetching and batch execution with exponential backoff.
-- [ ] **4.2 Extract Delta Puller (`DeltaPuller`)**
+- [ ] **5.2 Extract Delta Puller (`DeltaPuller`)**
   - Watermark-based delta pulls for updated entities.
   - Full-reconciliation engine for `item_stores` and `item_store_groups`.
-- [ ] **4.3 Extract Garbage Collector (`EntryGarbageCollector`)**
+- [ ] **5.3 Extract Garbage Collector (`EntryGarbageCollector`)**
   - Deterministic 24-hour TTL deletion of checked-off entries and temporary `ONE_TIME` catalog items.
 
 ---
 
-## Phase 5: Intensive End-to-End Verification & Merge
+## Phase 6: Intensive End-to-End Verification & Merge
 
 All code improvements are accumulated on the branch and verified systematically before merging back to `main`.
 
-- [ ] **5.1 Automated Test Suites**
+- [ ] **6.1 Automated Test Suites**
   - Execute full unit test suites across all flavors:
     `JAVA_HOME=... ./gradlew :app:testFossDebugUnitTest :app:testPlayDebugUnitTest`
+  - Execute full server tests:
+    `cd server && go test -v -count=1 ./...`
   - Build release and debug artifacts:
     `./gradlew :app:assembleDebug :wear:assembleDebug`
-- [ ] **5.2 Shopping List Verification (Emulator UI)**
+- [ ] **6.2 Shopping List Verification (Emulator UI)**
   - Fast-add sheet: prefix matching, new item creation, custom units, default units.
   - Active entries: store filter chip narrowing, category grouping, check-off gestures, undo snackbar.
   - Recently checked: TTL display, clear done action, re-adding to active list.
-- [ ] **5.3 Catalog Verification (Emulator UI)**
+- [ ] **6.3 Catalog Verification (Emulator UI)**
   - Items tab: category headers, search fold, note & link indicators, add to list sheet.
   - Item detail screen: name, category dropdown, default unit chip selector, note & interactive link chips.
   - Store selection dialog: store group tree expansion, single store exclusion, favorite star toggle.
   - Two buttons on create: "Add" (catalog only) vs "Add to catalog & list" (immediate entry creation).
-- [ ] **5.4 Stores & Categories Verification (Emulator UI)**
+- [ ] **6.4 Stores & Categories Verification (Emulator UI)**
   - Stores tab: store group creation, store creation/edit, category custom drag ordering.
   - Categories tab: category creation, emoji selection, deletion.
-- [ ] **5.5 Settings & Sync Verification (Emulator UI & Backend)**
+- [ ] **6.5 Settings & Sync Verification (Emulator UI & Backend)**
   - Settings screen: account card, household summary, statistics card, dev/debug demo seeding.
   - Sync roundtrip: local change flush, watermark delta pull, Supabase db reflection.
-- [ ] **5.6 Wear OS Smoke Check**
+- [ ] **6.6 Wear OS Smoke Check**
   - Build and install Wear OS app on `emulator-5556`.
   - Verify tile and shopping list companion sync.
-- [ ] **5.7 Branch Merge**
+- [ ] **6.7 Branch Merge**
   - Clean git status, no uncommitted changes, signed squash or merge commit into `main`.
 
