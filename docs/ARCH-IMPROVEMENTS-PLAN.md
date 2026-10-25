@@ -12,7 +12,7 @@ This document tracks progress on modularizing oversized files and implementing k
   - [x] 1.3 `StoresScreen.kt` (1,138 lines → 217 lines)
   - [x] 1.4 `SettingsScreen.kt` (1,020 lines → 206 lines)
 - [ ] **Phase 2: Secondary Large Screen Modularization (~500–900 Lines)**
-  - [ ] 2.1 `HouseholdScreen.kt` (904 lines → ~350 lines)
+  - [x] 2.1 `HouseholdScreen.kt` (904 lines → 223 lines)
   - [ ] 2.2 `OnboardingScreen.kt` (622 lines → ~300 lines)
   - [ ] 2.3 `SignInScreen.kt` (547 lines → ~250 lines)
   - [ ] 2.4 `CategoriesScreen.kt` (502 lines → ~300 lines)
@@ -115,10 +115,10 @@ Extracted independent settings cards (Account, Household, About, Developer) and 
 
 ## Phase 2: Secondary Large Screen Modularization (~500–900 Lines)
 
-- [ ] **2.1 [`HouseholdScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/household/HouseholdScreen.kt) (904 lines)**
-  - Extract invite code generator and QR dialogs to `HouseholdInviteDialogs.kt`.
-  - Extract emoji selector sheet to `HouseholdEmojiSheet.kt`.
-  - Extract member list section to `HouseholdMembersSection.kt`.
+- [x] **2.1 [`HouseholdScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/household/HouseholdScreen.kt) (904 lines → 223 lines)**
+  - Extracted dialogs to `ui/screens/household/dialogs/HouseholdDialogs.kt` (`EditHouseholdDialog`, `InviteDialog`, `FullResyncConfirmDialog`, `JoinWarningDialog`, `JoinHouseholdDialog`).
+  - Extracted cards to `ui/screens/household/components/` (`HouseholdOverviewCard.kt`, `HouseholdMaintenanceCard.kt`, `HouseholdSwitchCard.kt`).
+  - Ran unit tests (all passed).
 - [ ] **2.2 [`OnboardingScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/onboarding/OnboardingScreen.kt) (622 lines)**
   - Decompose multi-step carousel screens into dedicated step composables.
 - [ ] **2.3 [`SignInScreen.kt`](file:///Users/marvinweber/dev/simsli/app/src/main/java/net/marvinweber/simsli/ui/screens/signin/SignInScreen.kt) (547 lines)**
