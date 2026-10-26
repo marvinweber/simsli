@@ -1,12 +1,8 @@
 package net.marvinweber.simsli.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-
-import androidx.compose.ui.res.stringResource
-import net.marvinweber.simsli.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,11 +16,16 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import net.marvinweber.simsli.R
 import net.marvinweber.simsli.domain.model.ItemLink
 
 /**
@@ -44,6 +45,9 @@ fun EntryFormFields(
     note: String? = null,
     links: List<ItemLink> = emptyList()
 ) {
+    var editingLink by remember { mutableStateOf<ItemLink?>(null) }
+    var customTitles by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -74,10 +78,10 @@ fun EntryFormFields(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Text(
+                    NoteWithLinkChips(
                         text = note,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        links = links,
+                        onEdit = { link -> editingLink = link }
                     )
                 }
             }
@@ -102,27 +106,83 @@ fun EntryFormFields(
             )
         }
 
-        OutlinedTextField(
-            value = commentText,
-            onValueChange = onCommentChange,
-            label = { Text(stringResource(R.string.entry_comment)) },
-            placeholder = { Text(stringResource(R.string.entry_comment_placeholder)) },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            maxLines = 4
-        )
-
         // Combined links from catalog item.links and inline URLs in comment / note
-        val allLinks = remember(links, commentText, note) {
+        val allLinks = remember(links, commentText, note, customTitles) {
             val inlineUrls = (LinkUtils.extractUrls(commentText) + LinkUtils.extractUrls(note)).distinct()
             val existingUrls = links.map { it.url.lowercase() }.toSet()
             val additionalLinks = inlineUrls
                 .filterNot { it.lowercase() in existingUrls }
-                .map { ItemLink(url = it, title = null) }
-            links + additionalLinks
+                .map { ItemLink(url = it, title = customTitles[it.lowercase()]) }
+            val mappedCatalogLinks = links.map {
+                val override = customTitles[it.url.lowercase()]
+                if (override != null) it.copy(title = override) else it
+            }
+            mappedCatalogLinks + additionalLinks
         }
-        if (allLinks.isNotEmpty()) {
-            ItemLinkChipsRow(links = allLinks)
+
+        EditableNoteFieldWithLinks(
+            value = commentText,
+            onValueChange = onCommentChange,
+            label = stringResource(R.string.entry_comment),
+            placeholder = stringResource(R.string.entry_comment_placeholder),
+            links = allLinks,
+            onEditLink = { link -> editingLink = link },
+            borderless = false,
+            minLines = 2,
+            maxLines = 4
+        )
+
+        // Links from catalog and comment that are not already displayed inside the catalog note or comment text
+        val inlineUrls = remember(note, commentText) {
+            (LinkUtils.extractUrls(note) + LinkUtils.extractUrls(commentText)).map { it.lowercase() }.toSet()
         }
+        val remainingLinks = remember(allLinks, inlineUrls) {
+            allLinks.filterNot { it.url.lowercase() in inlineUrls }
+        }
+
+        if (remainingLinks.isNotEmpty()) {
+            ItemLinkChipsRow(
+                links = remainingLinks,
+                onEdit = { link -> editingLink = link }
+            )
+        }
+    }
+
+    editingLink?.let { link ->
+        EditLinkDialog(
+            initialUrl = link.url,
+            initialTitle = link.title,
+            onConfirm = { newUrl, newTitle ->
+                val oldUrl = link.url
+                if (commentText.contains(oldUrl, ignoreCase = true)) {
+                    onCommentChange(commentText.replace(oldUrl, newUrl, ignoreCase = true))
+                } else {
+                    val withoutScheme = oldUrl.removePrefix("https://").removePrefix("http://")
+                    if (commentText.contains(withoutScheme, ignoreCase = true)) {
+                        onCommentChange(commentText.replace(withoutScheme, newUrl, ignoreCase = true))
+                    }
+                }
+                if (!newTitle.isNullOrBlank()) {
+                    customTitles = customTitles + (newUrl.lowercase() to newTitle)
+                } else {
+                    customTitles = customTitles - newUrl.lowercase()
+                }
+                editingLink = null
+            },
+            onDelete = {
+                val oldUrl = link.url
+                if (commentText.contains(oldUrl, ignoreCase = true)) {
+                    onCommentChange(commentText.replace(oldUrl, "").trim())
+                } else {
+                    val withoutScheme = oldUrl.removePrefix("https://").removePrefix("http://")
+                    if (commentText.contains(withoutScheme, ignoreCase = true)) {
+                        onCommentChange(commentText.replace(withoutScheme, "").trim())
+                    }
+                }
+                customTitles = customTitles - link.url.lowercase()
+                editingLink = null
+            },
+            onDismiss = { editingLink = null }
+        )
     }
 }

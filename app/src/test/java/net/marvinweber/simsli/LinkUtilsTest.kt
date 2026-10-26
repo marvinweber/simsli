@@ -142,4 +142,18 @@ class LinkUtilsTest {
         val standardTitle = net.marvinweber.simsli.ui.components.WebTitleFetcher.extractTitleFromHtml(standardHtml)
         assertEquals("Fresh Apples <Red Delicious> 'Special'", standardTitle)
     }
+
+    @Test
+    fun `formatTextWithLinksForSummary replaces full urls with hosts`() {
+        val text = "Get them at https://store.com/item/123 or at https://store2.de/xyz"
+        val result = LinkUtils.formatTextWithLinksForSummary(text)
+        assertEquals("Get them at store.com or at store2.de", result)
+    }
+
+    @Test
+    fun `formatTextWithLinksForSummary leaves plain text untouched`() {
+        val text = "Just organic whole milk without links"
+        val result = LinkUtils.formatTextWithLinksForSummary(text)
+        assertEquals("Just organic whole milk without links", result)
+    }
 }

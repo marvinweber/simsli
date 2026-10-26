@@ -183,6 +183,29 @@ class ItemDetailViewModelTest {
         assertEquals(ItemDetailUiEvent.NavigateBack, viewModel.events.value)
     }
 
+    @Test
+    fun `addLink updateLink and removeLink update links state correctly`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.uiState.first { it.household != null }
+
+        viewModel.addLink("https://store.com")
+        var links = viewModel.uiState.value.links
+        assertEquals(1, links.size)
+        assertEquals("https://store.com", links[0].url)
+
+        // Update url and manual title
+        viewModel.updateLink("https://store.com", "https://store.de/shop", "Store Shop")
+        links = viewModel.uiState.value.links
+        assertEquals(1, links.size)
+        assertEquals("https://store.de/shop", links[0].url)
+        assertEquals("Store Shop", links[0].title)
+
+        // Remove link
+        viewModel.removeLink("https://store.de/shop")
+        links = viewModel.uiState.value.links
+        assertTrue(links.isEmpty())
+    }
+
     private class FakeHouseholdRepository(private val household: Household?) : HouseholdRepository {
         override fun getHousehold(): Flow<Household?> = flowOf(household)
         override suspend fun createHousehold(name: String): Result<Household> = TODO()

@@ -170,7 +170,15 @@ fun AddLinkDialog(
                 onClick = {
                     val trimmed = linkInput.trim()
                     if (trimmed.isNotBlank()) {
-                        onConfirm(trimmed)
+                        val normalized = if (!trimmed.startsWith("http://", ignoreCase = true) &&
+                            !trimmed.startsWith("https://", ignoreCase = true)
+                        ) {
+                            "https://$trimmed"
+                        } else {
+                            trimmed
+                        }
+                        onConfirm(normalized)
+                        onDismiss()
                     }
                 },
                 enabled = linkInput.isNotBlank()

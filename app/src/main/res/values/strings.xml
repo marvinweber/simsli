@@ -401,6 +401,12 @@
     <string name="common_selected">Selected</string>
     <string name="common_choose_icon">Choose Icon</string>
     <string name="common_remove_link">Remove link</string>
+    <string name="common_edit_link">Edit link</string>
+    <string name="common_delete_link">Delete link</string>
+    <string name="item_edit_link_dialog_title">Edit link</string>
+    <string name="item_link_url_label">URL</string>
+    <string name="item_link_title_label">Title (optional)</string>
+    <string name="link_detected">Link detected: %1$s</string>
     <string name="common_open_link">Open link</string>
     <string name="common_more_options">More options</string>
     <string name="common_account_settings">Account &amp; Settings</string>

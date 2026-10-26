@@ -3,6 +3,7 @@ package net.marvinweber.simsli.ui.screens.item
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,13 +59,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import net.marvinweber.simsli.R
+import net.marvinweber.simsli.domain.model.ItemLink
 import net.marvinweber.simsli.domain.model.ItemType
 import net.marvinweber.simsli.domain.model.StoreSelection
+import net.marvinweber.simsli.ui.components.EditLinkDialog
 import net.marvinweber.simsli.ui.components.LinkUtils
 import net.marvinweber.simsli.ui.screens.item.components.ItemDetailsSection
 import net.marvinweber.simsli.ui.screens.item.components.ItemNotesSection
@@ -158,6 +163,8 @@ fun ItemDetailScreen(
     var selectedCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var prefilled by rememberSaveable { mutableStateOf(false) }
     var showAddLinkDialog by remember { mutableStateOf(false) }
+    var editingLink by remember { mutableStateOf<ItemLink?>(null) }
+    var hasManualLinkEdit by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showStoreSelectionDialog by remember { mutableStateOf(false) }
     var showCustomUnitDialog by remember { mutableStateOf(false) }
@@ -166,6 +173,7 @@ fun ItemDetailScreen(
     var pendingAddToList by rememberSaveable { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val focusManager = LocalFocusManager.current
 
     // Baseline for pending-change detection: empty for create mode, overwritten
     // by the prefill effect once an existing item is loaded.
@@ -176,9 +184,8 @@ fun ItemDetailScreen(
         val item = uiState.existingItem ?: return@LaunchedEffect
         if (prefilled) return@LaunchedEffect
         val notes = item.notes.orEmpty()
-        val stripResult = LinkUtils.stripUrls(notes)
         itemName = item.name
-        itemNotes = stripResult.remainingText
+        itemNotes = notes
         itemDefaultUnit = item.defaultUnit.orEmpty()
         itemType = item.type
         val groupStoreIds = uiState.stores
@@ -190,12 +197,12 @@ fun ItemDetailScreen(
         excludedStoreIds = uiState.existingSelection.excludedStoreIds
         favoriteStoreIds = uiState.existingSelection.favoriteStoreIds
         selectedCategoryId = item.categoryId
-        stripResult.extractedUrls.forEach { url ->
+        LinkUtils.extractUrls(notes).forEach { url ->
             viewModel.addLink(url)
         }
         baseline = FormBaseline(
             name = item.name,
-            notes = stripResult.remainingText,
+            notes = notes,
             defaultUnit = item.defaultUnit.orEmpty(),
             type = item.type,
             storeIds = selectedStoreIds,
@@ -203,7 +210,7 @@ fun ItemDetailScreen(
             excludedIds = excludedStoreIds,
             favoriteIds = favoriteStoreIds,
             categoryId = item.categoryId,
-            linkUrls = (item.links.map { it.url } + stripResult.extractedUrls).toSet()
+            linkUrls = (item.links.map { it.url } + LinkUtils.extractUrls(notes)).toSet()
         )
         prefilled = true
     }
@@ -249,7 +256,7 @@ fun ItemDetailScreen(
         uiState.priceEdits.effectiveReferenceSize(uiState.existingItem?.referenceSize) !=
         uiState.existingItem?.referenceSize
     val hasPendingChanges =
-        (baseline != current || hasPriceEdits || hasReferenceSizeEdits) && !uiState.isSaving
+        (baseline != current || hasPriceEdits || hasReferenceSizeEdits || hasManualLinkEdit) && !uiState.isSaving
 
     val requestBack = {
         if (hasPendingChanges) showDiscardDialog = true else viewModel.onBack()
@@ -259,6 +266,9 @@ fun ItemDetailScreen(
     }
 
     val saveForm: (Boolean, Boolean) -> Unit = { force, addToList ->
+        LinkUtils.extractUrls(itemNotes).forEach { url ->
+            viewModel.addLink(url)
+        }
         val groupStoreIds = uiState.stores
             .filter { it.groupId != null && it.groupId in selectedGroupIds }
             .map { it.id }
@@ -410,6 +420,11 @@ fun ItemDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
+                            .pointerInput(Unit) {
+                                detectTapGestures(onTap = {
+                                    focusManager.clearFocus()
+                                })
+                            }
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -417,12 +432,14 @@ fun ItemDetailScreen(
                         OutlinedTextField(
                             value = itemName,
                             onValueChange = { itemName = it },
+                            label = { Text(stringResource(R.string.item_name_placeholder)) },
                             placeholder = { Text(stringResource(R.string.item_name_placeholder)) },
                             singleLine = true,
-                            textStyle = MaterialTheme.typography.headlineSmall,
+                            textStyle = MaterialTheme.typography.titleMedium,
+                            shape = RoundedCornerShape(16.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Color.Transparent,
-                                unfocusedBorderColor = Color.Transparent
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -502,16 +519,15 @@ fun ItemDetailScreen(
                         ItemNotesSection(
                             notes = itemNotes,
                             onNotesChange = { newText ->
-                                val stripResult = LinkUtils.stripUrls(newText)
-                                itemNotes = stripResult.remainingText
-                                if (stripResult.extractedUrls.isNotEmpty()) {
-                                    stripResult.extractedUrls.forEach { url ->
-                                        viewModel.addLink(url)
-                                    }
-                                }
+                                itemNotes = newText
+                            },
+                            onLinkDetected = { url ->
+                                viewModel.addLink(url)
                             },
                             links = uiState.links,
-                            onRemoveLink = { link -> viewModel.removeLink(link.url) },
+                            onEditLink = { link ->
+                                editingLink = link
+                            },
                             onOpenAddLinkDialog = { showAddLinkDialog = true }
                         )
                     }
@@ -520,9 +536,48 @@ fun ItemDetailScreen(
         }
     }
 
+    editingLink?.let { link ->
+        EditLinkDialog(
+            initialUrl = link.url,
+            initialTitle = link.title,
+            onConfirm = { newUrl, newTitle ->
+                hasManualLinkEdit = true
+                val oldUrl = link.url
+                if (itemNotes.contains(oldUrl, ignoreCase = true)) {
+                    itemNotes = itemNotes.replace(oldUrl, newUrl, ignoreCase = true)
+                } else {
+                    val withoutScheme = oldUrl.removePrefix("https://").removePrefix("http://")
+                    if (itemNotes.contains(withoutScheme, ignoreCase = true)) {
+                        itemNotes = itemNotes.replace(withoutScheme, newUrl, ignoreCase = true)
+                    }
+                }
+                viewModel.updateLink(link.url, newUrl, newTitle)
+                editingLink = null
+            },
+            onDelete = {
+                hasManualLinkEdit = true
+                val oldUrl = link.url
+                if (itemNotes.contains(oldUrl, ignoreCase = true)) {
+                    itemNotes = itemNotes.replace(oldUrl, "").trim()
+                } else {
+                    val withoutScheme = oldUrl.removePrefix("https://").removePrefix("http://")
+                    if (itemNotes.contains(withoutScheme, ignoreCase = true)) {
+                        itemNotes = itemNotes.replace(withoutScheme, "").trim()
+                    }
+                }
+                viewModel.removeLink(link.url)
+                editingLink = null
+            },
+            onDismiss = { editingLink = null }
+        )
+    }
+
     if (showAddLinkDialog) {
         AddLinkDialog(
-            onConfirm = { url -> viewModel.addLink(url) },
+            onConfirm = { url ->
+                viewModel.addLink(url)
+                showAddLinkDialog = false
+            },
             onDismiss = { showAddLinkDialog = false }
         )
     }

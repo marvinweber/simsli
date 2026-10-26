@@ -7,23 +7,50 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -36,7 +63,7 @@ import net.marvinweber.simsli.domain.model.ItemLink
 
 object LinkUtils {
     // Regex matching http://, https://, or www. links
-    private val URL_REGEX = Regex(
+    val URL_REGEX = Regex(
         """(?i)(?:https?://|\bwww\.)[a-z0-9]+(?:[-._][a-z0-9]+)*\.[a-z]{2,}(?::[0-9]{1,5})?(?:/[^\s<>"{}|\\^`\[\]]*)?"""
     )
 
@@ -129,6 +156,24 @@ object LinkUtils {
         } else {
             truncatedTitle
         }
+    }
+
+    /**
+     * Formats text containing links for compact single-line summaries,
+     * replacing full URLs with their host names (or "Link").
+     */
+    fun formatTextWithLinksForSummary(text: String): String {
+        val matches = URL_REGEX.findAll(text).toList()
+        if (matches.isEmpty()) return text
+        var result = text
+        for (match in matches.reversed()) {
+            val raw = match.value.trimEnd('.', ',', ';', ':', ')', '>', ']', '}')
+            val host = getHost(raw)
+            val replacement = host.ifBlank { "Link" }
+            val range = match.range.first until (match.range.first + raw.length)
+            result = result.replaceRange(range, replacement)
+        }
+        return result
     }
 }
 
@@ -223,6 +268,7 @@ fun LinkChip(
     url: String,
     title: String? = null,
     onRemove: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -286,7 +332,19 @@ fun LinkChip(
             )
         },
         trailingIcon = {
-            if (onRemove != null) {
+            if (onEdit != null) {
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.size(20.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = stringResource(R.string.common_edit_link),
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else if (onRemove != null) {
                 IconButton(
                     onClick = onRemove,
                     modifier = Modifier.size(20.dp)
@@ -315,6 +373,7 @@ fun LinkChip(
 fun ItemLinkChipsRow(
     links: List<ItemLink>,
     onRemove: ((ItemLink) -> Unit)? = null,
+    onEdit: ((ItemLink) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (links.isEmpty()) return
@@ -328,8 +387,179 @@ fun ItemLinkChipsRow(
             LinkChip(
                 url = link.url,
                 title = link.title,
-                onRemove = onRemove?.let { { it(link) } }
+                onRemove = onRemove?.let { { it(link) } },
+                onEdit = onEdit?.let { { it(link) } }
             )
+        }
+    }
+}
+
+@Composable
+fun EditLinkDialog(
+    initialUrl: String,
+    initialTitle: String? = null,
+    onConfirm: (newUrl: String, newTitle: String?) -> Unit,
+    onDelete: (() -> Unit)? = null,
+    onDismiss: () -> Unit
+) {
+    var url by remember { mutableStateOf(initialUrl) }
+    var title by remember { mutableStateOf(initialTitle.orEmpty()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.item_edit_link_dialog_title)) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = { Text(stringResource(R.string.item_link_url_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(stringResource(R.string.item_link_title_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val trimmedUrl = url.trim()
+                    if (trimmedUrl.isNotBlank()) {
+                        val normalizedUrl = if (!trimmedUrl.startsWith("http://", ignoreCase = true) &&
+                            !trimmedUrl.startsWith("https://", ignoreCase = true)
+                        ) {
+                            "https://$trimmedUrl"
+                        } else {
+                            trimmedUrl
+                        }
+                        onConfirm(normalizedUrl, title.trim().ifBlank { null })
+                        onDismiss()
+                    }
+                },
+                enabled = url.isNotBlank()
+            ) {
+                Text(stringResource(R.string.common_save))
+            }
+        },
+        dismissButton = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onDelete != null) {
+                    TextButton(
+                        onClick = {
+                            onDelete()
+                            onDismiss()
+                        },
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text(stringResource(R.string.common_delete_link))
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        }
+    )
+}
+
+/**
+ * Renders read-only text (such as item catalog notes or comments) with URLs replaced by
+ * interactive LinkChips inline where they appear in the text.
+ */
+@Composable
+fun NoteWithLinkChips(
+    text: String,
+    links: List<ItemLink> = emptyList(),
+    onEdit: ((ItemLink) -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    if (text.isBlank()) return
+
+    if (!LinkUtils.containsLink(text)) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = modifier
+        )
+        return
+    }
+
+    val paragraphs = text.split("\n")
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        paragraphs.forEach { paragraph ->
+            if (paragraph.isBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+            } else if (!LinkUtils.containsLink(paragraph)) {
+                Text(
+                    text = paragraph,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            } else {
+                val matches = LinkUtils.URL_REGEX.findAll(paragraph).toList()
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    var lastIndex = 0
+                    for (match in matches) {
+                        val raw = match.value.trimEnd('.', ',', ';', ':', ')', '>', ']', '}')
+                        val matchStart = match.range.first
+                        val matchEnd = matchStart + raw.length
+                        if (matchStart > lastIndex) {
+                            val textBefore = paragraph.substring(lastIndex, matchStart)
+                            textBefore.split(Regex("""\s+""")).filter { it.isNotEmpty() }.forEach { word ->
+                                Text(
+                                    text = word,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.align(Alignment.CenterVertically)
+                                )
+                            }
+                        }
+                        val normalized = if (raw.startsWith("www.", ignoreCase = true)) "https://$raw" else raw
+                        val matchingLink = links.firstOrNull { it.url.equals(normalized, ignoreCase = true) }
+                            ?: ItemLink(url = normalized, title = null)
+                        LinkChip(
+                            url = normalized,
+                            title = matchingLink.title,
+                            onEdit = onEdit?.let { editFn -> { editFn(matchingLink) } },
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                        lastIndex = matchEnd
+                    }
+                    if (lastIndex < paragraph.length) {
+                        val textAfter = paragraph.substring(lastIndex)
+                        textAfter.split(Regex("""\s+""")).filter { it.isNotEmpty() }.forEach { word ->
+                            Text(
+                                text = word,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -348,6 +578,173 @@ fun LinkChipsRow(
     ) {
         urls.forEach { url ->
             LinkChip(url = url)
+        }
+    }
+}
+
+/**
+ * An editable text area with integrated inline link chip preview.
+ * When not in edit mode, displays text with interactive link chips in-flow and a small edit pencil.
+ * When in edit mode, displays an OutlinedTextField with a "Done" checkmark button.
+ * Tapping outside the field or pressing the checkmark closes edit mode.
+ */
+@Composable
+fun EditableNoteFieldWithLinks(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    links: List<ItemLink> = emptyList(),
+    onEditLink: ((ItemLink) -> Unit)? = null,
+    label: String? = null,
+    onLinkDetected: ((String) -> Unit)? = null,
+    borderless: Boolean = false,
+    minLines: Int = 2,
+    maxLines: Int = 4,
+    modifier: Modifier = Modifier
+) {
+    var isEditing by rememberSaveable { mutableStateOf(false) }
+    var hasBeenFocused by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
+
+    val knownUrls = remember(links) {
+        (links.map { it.url.lowercase() } + LinkUtils.extractUrls(value).map { it.lowercase() }).toMutableSet()
+    }
+
+    fun checkForNewLinks(currentText: String) {
+        val urls = LinkUtils.extractUrls(currentText)
+        urls.forEach { url ->
+            if (knownUrls.add(url.lowercase())) {
+                val host = LinkUtils.getHost(url).ifBlank { url }
+                Toast.makeText(context, context.getString(R.string.link_detected, host), Toast.LENGTH_SHORT).show()
+                onLinkDetected?.invoke(url)
+            }
+        }
+    }
+
+    LaunchedEffect(isEditing) {
+        if (isEditing) {
+            focusRequester.requestFocus()
+        }
+    }
+
+    if (isEditing) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { newText ->
+                val oldText = value
+                onValueChange(newText)
+                val hasNewWhitespace = newText.length > oldText.length &&
+                    newText.takeLast(newText.length - oldText.length).any { it.isWhitespace() }
+                if (hasNewWhitespace) {
+                    checkForNewLinks(newText)
+                }
+            },
+            label = label?.let { { Text(it) } },
+            placeholder = { Text(placeholder) },
+            modifier = modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+                .onFocusChanged { focusState ->
+                    if (focusState.isFocused) {
+                        hasBeenFocused = true
+                    } else if (hasBeenFocused) {
+                        checkForNewLinks(value)
+                        isEditing = false
+                        hasBeenFocused = false
+                    }
+                },
+            shape = RoundedCornerShape(12.dp),
+            minLines = minLines,
+            maxLines = maxLines,
+            trailingIcon = {
+                IconButton(
+                    onClick = {
+                        checkForNewLinks(value)
+                        focusManager.clearFocus()
+                        isEditing = false
+                        hasBeenFocused = false
+                    },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = stringResource(R.string.common_done),
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            },
+            colors = if (borderless) {
+                OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent
+                )
+            } else {
+                OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface
+                )
+            }
+        )
+    } else {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .then(
+                    if (!borderless) {
+                        Modifier
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 8.dp)
+                    } else {
+                        Modifier.padding(vertical = 4.dp)
+                    }
+                )
+                .clickable {
+                    hasBeenFocused = false
+                    isEditing = true
+                },
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(top = 4.dp, end = 8.dp)
+            ) {
+                if (value.isBlank()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    )
+                } else {
+                    NoteWithLinkChips(
+                        text = value,
+                        links = links,
+                        onEdit = onEditLink
+                    )
+                }
+            }
+            IconButton(
+                onClick = {
+                    hasBeenFocused = false
+                    isEditing = true
+                },
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = stringResource(R.string.common_edit),
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

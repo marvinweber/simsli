@@ -402,6 +402,12 @@
     <string name="common_selected">Ausgewählt</string>
     <string name="common_choose_icon">Symbol wählen</string>
     <string name="common_remove_link">Link entfernen</string>
+    <string name="common_edit_link">Link bearbeiten</string>
+    <string name="common_delete_link">Link löschen</string>
+    <string name="item_edit_link_dialog_title">Link bearbeiten</string>
+    <string name="item_link_url_label">URL</string>
+    <string name="item_link_title_label">Titel (optional)</string>
+    <string name="link_detected">Link erkannt: %1$s</string>
     <string name="common_open_link">Link öffnen</string>
     <string name="common_more_options">Weitere Optionen</string>
     <string name="common_account_settings">Konto &amp; Einstellungen</string>

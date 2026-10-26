@@ -188,7 +188,7 @@ fun ActiveListEntryRow(
                         val comment = listEntry.comment?.trim()
                         if (!comment.isNullOrBlank()) {
                             if (isNotEmpty()) append(" ‧ ")
-                            append(comment)
+                            append(LinkUtils.formatTextWithLinksForSummary(comment))
                         }
                     }
                     if (meta.isNotEmpty()) {
@@ -286,7 +286,7 @@ fun RecentlyCheckedRow(
                     val comment = listEntry.comment?.trim()
                     if (!comment.isNullOrBlank()) {
                         if (isNotEmpty()) append(" ‧ ")
-                        append(comment)
+                        append(LinkUtils.formatTextWithLinksForSummary(comment))
                     }
                 }
                 if (meta.isNotEmpty()) {

@@ -221,7 +221,7 @@ class ItemDetailViewModel @Inject constructor(
             val title = webTitleFetcher.fetchTitle(url)
             if (!title.isNullOrBlank()) {
                 _links.value = _links.value.map {
-                    if (it.url.equals(url, ignoreCase = true)) it.copy(title = title) else it
+                    if (it.url.equals(url, ignoreCase = true) && it.title.isNullOrBlank()) it.copy(title = title) else it
                 }
             }
         }
@@ -229,6 +229,27 @@ class ItemDetailViewModel @Inject constructor(
 
     fun removeLink(url: String) {
         _links.value = _links.value.filterNot { it.url.equals(url, ignoreCase = true) }
+    }
+
+    fun updateLink(oldUrl: String, newUrl: String, newTitle: String?) {
+        val trimmedUrl = newUrl.trim()
+        if (trimmedUrl.isBlank()) return
+        val current = _links.value
+        val exists = current.any { it.url.equals(oldUrl, ignoreCase = true) }
+        _links.value = if (exists) {
+            current.map {
+                if (it.url.equals(oldUrl, ignoreCase = true)) {
+                    ItemLink(url = trimmedUrl, title = newTitle?.trim()?.ifBlank { null })
+                } else {
+                    it
+                }
+            }
+        } else {
+            current + ItemLink(url = trimmedUrl, title = newTitle?.trim()?.ifBlank { null })
+        }
+        if (newTitle.isNullOrBlank() && !trimmedUrl.equals(oldUrl, ignoreCase = true)) {
+            fetchTitleForUrl(trimmedUrl)
+        }
     }
 
     /** Records a price edit from the Store Prices screen (null = cleared). Not persisted until Save. */
