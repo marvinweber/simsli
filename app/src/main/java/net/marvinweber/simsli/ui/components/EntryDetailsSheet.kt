@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.marvinweber.simsli.R
 import net.marvinweber.simsli.domain.model.ItemLink
+import net.marvinweber.simsli.domain.model.ItemPriceComparison
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -70,7 +71,9 @@ fun EntryDetailsSheet(
     saveButtonText: String = stringResource(R.string.common_save),
     note: String? = null,
     links: List<ItemLink> = emptyList(),
-    onOpenItemDetails: (() -> Unit)? = null
+    priceComparison: ItemPriceComparison? = null,
+    onOpenItemDetails: (() -> Unit)? = null,
+    onOpenItemPrices: (() -> Unit)? = null
 ) {
     var quantityText by remember(stateKey) { mutableStateOf(formatQuantity(quantity)) }
     var unitText by remember(stateKey) { mutableStateOf(unit.orEmpty()) }
@@ -125,6 +128,13 @@ fun EntryDetailsSheet(
                         )
                     }
                 }
+            }
+
+            if (priceComparison != null) {
+                EntryPriceCard(
+                    comparison = priceComparison,
+                    onClick = onOpenItemPrices
+                )
             }
 
             EntryFormFields(

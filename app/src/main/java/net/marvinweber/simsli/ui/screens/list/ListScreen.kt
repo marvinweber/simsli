@@ -72,6 +72,7 @@ import net.marvinweber.simsli.ui.screens.list.components.SearchSuggestionsRow
 @Composable
 fun ListTabContent(
     onNavigateToItemDetail: (String?) -> Unit,
+    onNavigateToItemPrices: (String) -> Unit = {},
     isSyncing: Boolean = false,
     isOffline: Boolean = false,
     hasPendingWrites: Boolean = false,
@@ -383,6 +384,7 @@ fun ListTabContent(
                 comment = entryItem.listEntry.comment,
                 note = entryItem.item?.notes,
                 links = entryItem.item?.links ?: emptyList(),
+                priceComparison = entryItem.priceComparison,
                 saveButtonText = if (entryItem.listEntry.done) stringResource(R.string.common_add_to_list) else stringResource(R.string.common_save),
                 onSave = { quantity, unit, comment ->
                     viewModel.saveEntryDetails(entryItem.listEntry.id, quantity, unit, comment)
@@ -390,6 +392,13 @@ fun ListTabContent(
                 onRemove = { viewModel.removeEntry(entryItem.listEntry.id) },
                 onOpenItemDetails = entryItem.item?.id?.takeIf { it.isNotBlank() }
                     ?.let { id -> { onNavigateToItemDetail(id) } },
+                onOpenItemPrices = entryItem.item?.id?.takeIf { it.isNotBlank() }
+                    ?.let { id ->
+                        {
+                            viewModel.dismissEntryEditor()
+                            onNavigateToItemPrices(id)
+                        }
+                    },
                 onDismiss = viewModel::dismissEntryEditor
             )
         }

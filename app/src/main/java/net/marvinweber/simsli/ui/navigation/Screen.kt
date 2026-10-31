@@ -158,6 +158,10 @@ fun SimsliNavHost(
                 onNavigateToItemDetail = { itemId ->
                     navController.navigate(Screen.ItemEdit.createRoute(itemId))
                 },
+                onNavigateToItemPrices = { itemId ->
+                    navController.navigate(Screen.ItemEdit.createRoute(itemId))
+                    navController.navigate(Screen.ItemPrices.route)
+                },
                 onNavigateToSettings = {
                     navController.navigate(Screen.Settings.route)
                 }

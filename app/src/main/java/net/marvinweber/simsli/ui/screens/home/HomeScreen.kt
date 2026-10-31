@@ -46,6 +46,7 @@ enum class HomeTab(@StringRes val labelRes: Int) {
 @Composable
 fun HomeScreen(
     onNavigateToItemDetail: (String?) -> Unit,
+    onNavigateToItemPrices: (String) -> Unit = {},
     onNavigateToSettings: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -112,6 +113,7 @@ fun HomeScreen(
                 HomeTab.LIST -> tabStateHolder.SaveableStateProvider(HomeTab.LIST.name) {
                     ListTabContent(
                         onNavigateToItemDetail = onNavigateToItemDetail,
+                        onNavigateToItemPrices = onNavigateToItemPrices,
                         isSyncing = isSyncing,
                         isOffline = isOffline,
                         hasPendingWrites = hasPendingWrites,

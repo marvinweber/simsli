@@ -34,6 +34,7 @@ import net.marvinweber.simsli.domain.model.Category
 import net.marvinweber.simsli.domain.model.CategoryFilter
 import net.marvinweber.simsli.domain.model.Household
 import net.marvinweber.simsli.domain.model.Item
+import net.marvinweber.simsli.domain.model.ItemPriceComparison
 import net.marvinweber.simsli.domain.model.ItemStore
 import net.marvinweber.simsli.domain.model.ItemStoreGroup
 import net.marvinweber.simsli.domain.model.ItemType
@@ -46,6 +47,7 @@ import net.marvinweber.simsli.domain.usecase.list.FastAddEntryUseCase
 import net.marvinweber.simsli.domain.usecase.list.ToggleListEntryDoneUseCase
 import net.marvinweber.simsli.domain.util.EffectiveStoreSet
 import net.marvinweber.simsli.domain.util.NameOrder
+import net.marvinweber.simsli.domain.util.PriceComparison
 import net.marvinweber.simsli.domain.util.isNewFromOthers
 import net.marvinweber.simsli.domain.util.SearchFold
 import net.marvinweber.simsli.ui.UiMessage
@@ -56,7 +58,8 @@ data class ListEntryItem(
     val listEntry: ListEntry,
     val item: Item?,
     /** LIST-9: created by another member and not yet displayed on this device. */
-    val isNew: Boolean = false
+    val isNew: Boolean = false,
+    val priceComparison: ItemPriceComparison? = null
 )
 
 /** A group of active list entries belonging to a category (LIST-6). */
@@ -237,10 +240,23 @@ class ListViewModel @Inject constructor(
                 val currentUserId = authRepository.currentUserId()
                 val itemMap = items.associateBy { it.id }
                 val entryItems = listEntries.map { entry ->
+                    val itm = itemMap[entry.itemId]
+                    val priceComp = itm?.let {
+                        PriceComparison.compute(
+                            item = it,
+                            stores = stores,
+                            itemStores = itemStores,
+                            itemStoreGroups = itemStoreGroups,
+                            storeFilter = storeFilter,
+                            favoriteOnly = favoriteFilter,
+                            currencyCode = household.currency ?: "EUR"
+                        )
+                    }
                     ListEntryItem(
                         entry,
-                        itemMap[entry.itemId],
-                        isNew = isNewFromOthers(entry, seenEntryIds, currentUserId)
+                        itm,
+                        isNew = isNewFromOthers(entry, seenEntryIds, currentUserId),
+                        priceComparison = priceComp
                     )
                 }
                 val activeItemIds = listEntries.filter { !it.done }.map { it.itemId }.toSet()

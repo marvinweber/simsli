@@ -177,6 +177,7 @@ fun ActiveListEntryRow(
                                 modifier = Modifier.size(15.dp)
                             )
                         }
+                        PriceIndicatorDot(listEntryItem.priceComparison)
                     }
 
                     val meta = buildString {
@@ -275,6 +276,10 @@ fun RecentlyCheckedRow(
                             modifier = Modifier.size(15.dp)
                         )
                     }
+                    PriceIndicatorDot(
+                        comparison = listEntryItem.priceComparison,
+                        modifier = Modifier.graphicsLayer { alpha = 0.5f }
+                    )
                 }
 
                 val meta = buildString {
