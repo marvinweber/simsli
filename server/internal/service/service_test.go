@@ -978,3 +978,70 @@ func TestGetDeltasSubSecondAndMicrosecondComparison(t *testing.T) {
 		}
 	}
 }
+
+func TestGetDeltasActiveEntryIDsReconciliation(t *testing.T) {
+	svc, _ := setupTestService(t)
+	ctx := context.Background()
+
+	user, err := svc.AdminCreateUser(ctx, "active-ids@simsli.de")
+	if err != nil {
+		t.Fatalf("create user failed: %v", err)
+	}
+	hh, err := svc.CreateHousehold(ctx, user.ID, "hh-active-ids", "Active IDs Household")
+	if err != nil {
+		t.Fatalf("create household failed: %v", err)
+	}
+
+	now := time.Now().UTC()
+	if err := svc.Flush(ctx, user.ID, &model.FlushRequest{
+		HouseholdID: hh.ID,
+		Items: []model.Item{
+			{ID: "i-1", HouseholdID: hh.ID, Name: "Milk", Type: "PERMANENT", CreatedAt: now, UpdatedAt: now},
+			{ID: "i-2", HouseholdID: hh.ID, Name: "Bread", Type: "PERMANENT", CreatedAt: now, UpdatedAt: now},
+		},
+		ListEntries: []model.ListEntry{
+			{ID: "e-1", HouseholdID: hh.ID, ItemID: "i-1", CreatedAt: now, UpdatedAt: now},
+			{ID: "e-2", HouseholdID: hh.ID, ItemID: "i-2", CreatedAt: now, UpdatedAt: now},
+		},
+	}); err != nil {
+		t.Fatalf("flush failed: %v", err)
+	}
+
+	deltas, err := svc.GetDeltas(ctx, user.ID, hh.ID, time.Time{})
+	if err != nil {
+		t.Fatalf("get deltas failed: %v", err)
+	}
+	if len(deltas.ActiveEntryIDs) != 2 {
+		t.Fatalf("expected 2 active_entry_ids, got %v", deltas.ActiveEntryIDs)
+	}
+
+	// Hard-delete e-1; even with since = future, active_entry_ids must only list e-2.
+	if err := svc.Flush(ctx, user.ID, &model.FlushRequest{
+		HouseholdID:    hh.ID,
+		DeletedEntries: []string{"e-1"},
+	}); err != nil {
+		t.Fatalf("delete flush failed: %v", err)
+	}
+	deltas, err = svc.GetDeltas(ctx, user.ID, hh.ID, deltas.ServerTime)
+	if err != nil {
+		t.Fatalf("get deltas after delete failed: %v", err)
+	}
+	if len(deltas.ActiveEntryIDs) != 1 || deltas.ActiveEntryIDs[0] != "e-2" {
+		t.Fatalf("expected [e-2] in active_entry_ids, got %v", deltas.ActiveEntryIDs)
+	}
+
+	// Hard-delete e-2; active_entry_ids must be non-nil empty slice [].
+	if err := svc.Flush(ctx, user.ID, &model.FlushRequest{
+		HouseholdID:    hh.ID,
+		DeletedEntries: []string{"e-2"},
+	}); err != nil {
+		t.Fatalf("delete flush 2 failed: %v", err)
+	}
+	deltas, err = svc.GetDeltas(ctx, user.ID, hh.ID, deltas.ServerTime)
+	if err != nil {
+		t.Fatalf("get deltas after delete 2 failed: %v", err)
+	}
+	if deltas.ActiveEntryIDs == nil || len(deltas.ActiveEntryIDs) != 0 {
+		t.Fatalf("expected non-nil empty active_entry_ids, got %#v", deltas.ActiveEntryIDs)
+	}
+}

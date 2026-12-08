@@ -14,6 +14,7 @@ data class DeltaResponseDto(
     @SerialName("item_stores") val itemStores: List<ItemStoreDto>? = null,
     @SerialName("item_store_groups") val itemStoreGroups: List<ItemStoreGroupDto>? = null,
     @SerialName("list_entries") val listEntries: List<ListEntryDto>? = null,
+    @SerialName("active_entry_ids") val activeEntryIds: List<String>? = null,
     @SerialName("server_time") val serverTime: String
 )
 

@@ -95,6 +95,20 @@ class DeltaPuller @Inject constructor(
             listEntryDao.insertAll(rows)
         }
 
+        // 5b. Reconcile deleted list entries: hard-deleted entries on the server
+        // leave no tombstone, so prune any local entry whose id is no longer active.
+        // Guarded by null check for compatibility with older servers.
+        deltas.activeEntryIds?.let { activeIds ->
+            val remoteIds = activeIds.toSet()
+            val removed = listEntryDao.getAllByHousehold(household.id)
+                .map { it.id }
+                .filter { it !in remoteIds }
+            if (removed.isNotEmpty()) {
+                diag.d(TAG, "Reconcile list_entries: ${removed.size} deleted remotely")
+                removed.forEach { id -> listEntryDao.delete(id) }
+            }
+        }
+
         // 6. Full reconcile item_stores
         deltas.itemStores?.let { remoteRows ->
             val localKeys = itemStoreDao.getAllForHousehold(household.id)

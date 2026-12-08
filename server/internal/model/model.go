@@ -195,6 +195,7 @@ type DeltaResponse struct {
 	ItemStores      []ItemStore      `json:"item_stores"`
 	ItemStoreGroups []ItemStoreGroup `json:"item_store_groups"`
 	ListEntries     []ListEntry      `json:"list_entries"`
+	ActiveEntryIDs  []string         `json:"active_entry_ids"`
 	ServerTime      time.Time        `json:"server_time"`
 }
 

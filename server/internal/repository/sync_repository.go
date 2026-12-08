@@ -23,7 +23,8 @@ func (r *Repository) GetDeltas(ctx context.Context, householdID string, since ti
 
 	sinceStr := formatTime(since)
 	resp := &model.DeltaResponse{
-		ServerTime: time.Now().UTC(),
+		ActiveEntryIDs: []string{},
+		ServerTime:     time.Now().UTC(),
 	}
 
 	// Household (if updated since)
@@ -189,6 +190,23 @@ func (r *Repository) GetDeltas(ctx context.Context, householdID string, since ti
 		le.CreatedAt, _ = parseTime(ca)
 		le.UpdatedAt, _ = parseTime(ua)
 		resp.ListEntries = append(resp.ListEntries, le)
+	}
+
+	// Active list entry IDs (for hard-delete reconciliation on clients)
+	entryIDRows, err := tx.QueryContext(ctx,
+		"SELECT id FROM list_entries WHERE household_id = ?",
+		householdID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("query active list_entry ids: %w", err)
+	}
+	defer entryIDRows.Close()
+	for entryIDRows.Next() {
+		var id string
+		if err := entryIDRows.Scan(&id); err != nil {
+			return nil, err
+		}
+		resp.ActiveEntryIDs = append(resp.ActiveEntryIDs, id)
 	}
 
 	// Full-reconcile tables (item_stores, store_categories, item_store_groups)
