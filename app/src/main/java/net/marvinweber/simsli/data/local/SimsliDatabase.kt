@@ -54,7 +54,7 @@ import java.util.UUID
         DbOutboxEntry::class,
         DbSeenListEntry::class
     ],
-    version = 11
+    version = 12
 )
 @TypeConverters(Converters::class)
 abstract class SimsliDatabase : RoomDatabase() {
@@ -182,6 +182,29 @@ abstract class SimsliDatabase : RoomDatabase() {
             }
         }
 
+        /** v11 → v12: enforce UNIQUE(householdId, itemId) on list_entries to match server constraint. */
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    DELETE FROM `list_entries`
+                    WHERE `id` NOT IN (
+                        SELECT `id` FROM `list_entries` AS le1
+                        WHERE le1.`rowid` = (
+                            SELECT le2.`rowid` FROM `list_entries` AS le2
+                            WHERE le2.`householdId` = le1.`householdId` AND le2.`itemId` = le1.`itemId`
+                            ORDER BY le2.`updatedAt` DESC, le2.`rowid` DESC
+                            LIMIT 1
+                        )
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_list_entries_householdId_itemId` ON `list_entries` (`householdId`, `itemId`)"
+                )
+            }
+        }
+
         fun create(context: Context): SimsliDatabase {
             return Room.databaseBuilder(
                 context,
@@ -190,7 +213,7 @@ abstract class SimsliDatabase : RoomDatabase() {
             )
                 .addMigrations(
                     MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
-                    MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11
+                    MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12
                 )
                 .fallbackToDestructiveMigration()
                 .addCallback(SimsliDatabaseCallback())

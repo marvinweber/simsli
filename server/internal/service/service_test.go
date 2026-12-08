@@ -924,3 +924,57 @@ func TestItemReferenceSizeAndPricesFlushAndDeltas(t *testing.T) {
 		}
 	}
 }
+
+func TestGetDeltasSubSecondAndMicrosecondComparison(t *testing.T) {
+	svc, _ := setupTestService(t)
+	ctx := context.Background()
+
+	user, err := svc.AdminCreateUser(ctx, "ts-user@simsli.de")
+	if err != nil {
+		t.Fatalf("create user failed: %v", err)
+	}
+	hh, err := svc.CreateHousehold(ctx, user.ID, "hh-ts", "TS Household")
+	if err != nil {
+		t.Fatalf("create household failed: %v", err)
+	}
+
+	now := time.Now().UTC()
+	if err := svc.Flush(ctx, user.ID, &model.FlushRequest{
+		HouseholdID: hh.ID,
+		Items: []model.Item{
+			{ID: "i-ts", HouseholdID: hh.ID, Name: "Butter", Type: "PERMANENT", CreatedAt: now, UpdatedAt: now},
+		},
+	}); err != nil {
+		t.Fatalf("flush failed: %v", err)
+	}
+
+	full, err := svc.GetDeltas(ctx, user.ID, hh.ID, time.Time{})
+	if err != nil {
+		t.Fatalf("full get deltas failed: %v", err)
+	}
+	if len(full.Items) != 1 {
+		t.Fatalf("expected 1 item, got %d", len(full.Items))
+	}
+	ua := full.Items[0].UpdatedAt
+
+	// Truncating to whole seconds or microseconds (matching Room's Instant storage)
+	// strips trailing zeros under RFC3339Nano, which used to break SQLite TEXT '>'
+	// comparisons against nanosecond-precision updated_at values.
+	for _, since := range []time.Time{
+		ua.Truncate(time.Second),
+		ua.Truncate(time.Millisecond),
+		ua.Truncate(time.Microsecond),
+		ua.Add(-time.Nanosecond),
+	} {
+		if !since.Before(ua) {
+			continue
+		}
+		deltas, err := svc.GetDeltas(ctx, user.ID, hh.ID, since)
+		if err != nil {
+			t.Fatalf("get deltas since %v failed: %v", since, err)
+		}
+		if len(deltas.Items) != 1 || deltas.Items[0].ID != "i-ts" {
+			t.Fatalf("expected item i-ts when since=%v < updated_at=%v, got %d items", since, ua, len(deltas.Items))
+		}
+	}
+}

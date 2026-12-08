@@ -1,10 +1,14 @@
 package net.marvinweber.simsli.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.time.Instant
 
-@Entity(tableName = "list_entries")
+@Entity(
+    tableName = "list_entries",
+    indices = [Index(value = ["householdId", "itemId"], unique = true)]
+)
 data class DbListEntry(
     @PrimaryKey
     val id: String,

@@ -48,9 +48,16 @@ class DeltaPuller @Inject constructor(
             SyncContract.TABLE_STORE_GROUPS
         )
         val since = watermarkKeys.mapNotNull { syncStateDao.get(it)?.lastSyncedAt }.minOrNull() ?: Instant.EPOCH
+        // Overlap the watermark slightly so concurrent server writes or microsecond
+        // truncation at the boundary can never fall behind lastSyncedAt. Pulls are idempotent.
+        val querySince = if (since > Instant.EPOCH) {
+            since.minusMillis(WATERMARK_OVERLAP_MS).coerceAtLeast(Instant.EPOCH)
+        } else {
+            Instant.EPOCH
+        }
 
-        diag.d(TAG, "Pulling deltas since $since")
-        val deltas = remoteDataSource.getDeltas(household.id, since)
+        diag.d(TAG, "Pulling deltas since $querySince (watermark=$since)")
+        val deltas = remoteDataSource.getDeltas(household.id, querySince)
 
         // 1. Household
         deltas.household?.let {
@@ -166,5 +173,6 @@ class DeltaPuller @Inject constructor(
         const val TAG = "SimsliSync"
         const val SKEW_LOG_THRESHOLD_MS = 2_000L
         const val MAX_LOGGED_IDS = 8
+        const val WATERMARK_OVERLAP_MS = 1_000L
     }
 }

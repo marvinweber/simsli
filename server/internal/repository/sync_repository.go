@@ -15,6 +15,12 @@ import (
 // --- Delta Sync ---
 
 func (r *Repository) GetDeltas(ctx context.Context, householdID string, since time.Time) (*model.DeltaResponse, error) {
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, fmt.Errorf("begin get deltas tx: %w", err)
+	}
+	defer tx.Rollback()
+
 	sinceStr := formatTime(since)
 	resp := &model.DeltaResponse{
 		ServerTime: time.Now().UTC(),
@@ -24,7 +30,7 @@ func (r *Repository) GetDeltas(ctx context.Context, householdID string, since ti
 	var hh model.Household
 	var hhCa, hhUa string
 	var hhDa, hhIcon, hhCurrency sql.NullString
-	if err := r.db.QueryRowContext(ctx,
+	if err := tx.QueryRowContext(ctx,
 		"SELECT id, name, icon, currency, created_at, updated_at, deleted_at FROM households WHERE id = ? AND updated_at > ?",
 		householdID, sinceStr,
 	).Scan(&hh.ID, &hh.Name, &hhIcon, &hhCurrency, &hhCa, &hhUa, &hhDa); err == nil {
@@ -43,7 +49,7 @@ func (r *Repository) GetDeltas(ctx context.Context, householdID string, since ti
 	}
 
 	// Store groups
-	sgRows, err := r.db.QueryContext(ctx,
+	sgRows, err := tx.QueryContext(ctx,
 		"SELECT id, household_id, name, sort_order, created_at, updated_at, deleted_at FROM store_groups WHERE household_id = ? AND updated_at > ?",
 		householdID, sinceStr,
 	)
@@ -65,7 +71,7 @@ func (r *Repository) GetDeltas(ctx context.Context, householdID string, since ti
 	}
 
 	// Stores
-	storeRows, err := r.db.QueryContext(ctx,
+	storeRows, err := tx.QueryContext(ctx,
 		"SELECT id, household_id, name, sort_order, group_id, created_at, updated_at, deleted_at FROM stores WHERE household_id = ? AND updated_at > ?",
 		householdID, sinceStr,
 	)
@@ -90,7 +96,7 @@ func (r *Repository) GetDeltas(ctx context.Context, householdID string, since ti
 	}
 
 	// Categories
-	catRows, err := r.db.QueryContext(ctx,
+	catRows, err := tx.QueryContext(ctx,
 		"SELECT id, household_id, name, emoji, sort_order, created_at, updated_at, deleted_at FROM categories WHERE household_id = ? AND updated_at > ?",
 		householdID, sinceStr,
 	)
@@ -112,7 +118,7 @@ func (r *Repository) GetDeltas(ctx context.Context, householdID string, since ti
 	}
 
 	// Items
-	itemRows, err := r.db.QueryContext(ctx,
+	itemRows, err := tx.QueryContext(ctx,
 		"SELECT id, household_id, category_id, name, notes, type, default_unit, reference_size, sort_order, links, created_at, updated_at, deleted_at FROM items WHERE household_id = ? AND updated_at > ?",
 		householdID, sinceStr,
 	)
@@ -149,7 +155,7 @@ func (r *Repository) GetDeltas(ctx context.Context, householdID string, since ti
 	}
 
 	// List entries
-	entryRows, err := r.db.QueryContext(ctx,
+	entryRows, err := tx.QueryContext(ctx,
 		"SELECT id, household_id, item_id, quantity, unit, comment, done, completed_at, created_by, created_at, updated_at FROM list_entries WHERE household_id = ? AND updated_at > ?",
 		householdID, sinceStr,
 	)
@@ -186,7 +192,7 @@ func (r *Repository) GetDeltas(ctx context.Context, householdID string, since ti
 	}
 
 	// Full-reconcile tables (item_stores, store_categories, item_store_groups)
-	isRows, err := r.db.QueryContext(ctx,
+	isRows, err := tx.QueryContext(ctx,
 		"SELECT item_id, store_id, membership, favorite, price_minor, created_at FROM item_stores WHERE item_id IN (SELECT id FROM items WHERE household_id = ?)",
 		householdID,
 	)
@@ -208,7 +214,7 @@ func (r *Repository) GetDeltas(ctx context.Context, householdID string, since ti
 		resp.ItemStores = append(resp.ItemStores, is)
 	}
 
-	scRows, err := r.db.QueryContext(ctx,
+	scRows, err := tx.QueryContext(ctx,
 		"SELECT store_id, category_id, sort_order FROM store_categories WHERE store_id IN (SELECT id FROM stores WHERE household_id = ?)",
 		householdID,
 	)
@@ -224,7 +230,7 @@ func (r *Repository) GetDeltas(ctx context.Context, householdID string, since ti
 		resp.StoreCategories = append(resp.StoreCategories, sc)
 	}
 
-	isgRows, err := r.db.QueryContext(ctx,
+	isgRows, err := tx.QueryContext(ctx,
 		"SELECT item_id, group_id, created_at FROM item_store_groups WHERE item_id IN (SELECT id FROM items WHERE household_id = ?)",
 		householdID,
 	)
