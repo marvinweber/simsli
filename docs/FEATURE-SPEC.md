@@ -19,7 +19,7 @@ Milestone tags are assignments, not promises — moving a feature between milest
 
 | Area                     | ✅ done                 | 🚧 partial           | 📋 v0.1                | 📋 v0.5        | 📋 v1        | 📋 v1.5      | 🔭 v2+    |
 |:-------------------------|:-----------------------|:---------------------|:-----------------------|:---------------|:-------------|:-------------|:----------|
-| 3.1 Auth (AUTH)          | AUTH-1, AUTH-2, AUTH-3, AUTH-5 | —        | —                      | —              | AUTH-4       | —            | —         |
+| 3.1 Auth (AUTH)          | AUTH-1, AUTH-2, AUTH-3, AUTH-5 | —        | —                      | —              | AUTH-4, AUTH-6 | —            | —         |
 | 3.2 Household (HH)       | HH-1–5, HH-9, HH-10    | —                    | —                      | —              | HH-6, HH-7   | —            | HH-8      |
 | 3.3 Catalog items (ITEM) | ITEM-1–6               | —                    | —                      | —              | —            | —            | —         |
 | 3.4 Shopping list (LIST) | LIST-1–7, LIST-9       | —                    | —                      | —              | LIST-8       | —            | —         |
@@ -34,10 +34,11 @@ Milestone tags are assignments, not promises — moving a feature between milest
 | 3.13 Wear OS companion (WEAR) | WEAR-1, WEAR-2, WEAR-4, WEAR-6–8 | —                    | —                      | —              | WEAR-3, WEAR-5 | WEAR-9       | —         |
 | 3.14 Search (SEARCH)     | SEARCH-1               | —                    | —                      | —              | —            | —            | —         |
 | 3.15 Docs (DOCS)         | —                      | —                    | —                      | —              | DOCS-1       | —            | —         |
+| 3.16 MCP & Agents (MCP)  | —                      | —                    | —                      | —              | MCP-1, MCP-2 | —            | —         |
 
 Each feature appears once, under its current status; extensions tagged to later milestones (e.g. HH-2 admin role → v1.5, STORE-1 drag & drop → v1) stay tracked in the §3 entry. DATA-2 ships per path (removal with HH-5 in v0.1, leave/delete with HH-6/7 in v1). BIZ-4 is unlisted — its decision is open (OQ-1). **STORE-7 (store groups), STORE-5 (favorite stores) and STORE-6 (store prices) are implemented** — effective store set derived; favorites and prices configured on explicit and group-covered stores; favorites filtered via the LIST-5 star toggle.
 
-Last updated: 2026-10-20
+Last updated: 2026-12-12
 
 ---
 
@@ -75,6 +76,7 @@ Free forever: offline use, self-hosted unlimited. Hosted: free tier with limits,
 - **AUTH-2 Sign out ✅** — revokes the session and **wipes all local app data** (Room + outbox), leaving a clean device. The wipe is serialized against sync runs (an in-flight pull can't repopulate the wiped data), and happens even when the server revoke fails (e.g. offline): the device is signed out regardless, only the refresh-token revocation is then left to expire server-side. Unsynced offline writes are lost; that is accepted (DATA-3).
 - **AUTH-3 Offline-first use ✅** — fully usable signed out: local household with a random UUID, everything works, unlimited. Signing in later adopts the offline household server-side (user becomes Owner) — subject to the adoption limit check (BIZ-1).
 - **AUTH-4 Email/password sign-in 📋 v1** — decided as part of auth scope (magic link + email/password), not yet built.
+- **AUTH-6 Passkey sign-in (WebAuthn) 📋 v1** — native Android Credential Manager passkey registration and sign-in (for HTTPS domains serving `/.well-known/assetlinks.json`, with magic link retained as bootstrap/recovery and fallback on older OS versions) plus browser WebAuthn support on the server (also powering OAuth consent).
 - **AUTH-5 Hosting choice: Cloud vs Self-Hosted ✅** — the sign-in surface presents an M3 Expressive **segmented button: `Cloud (closed beta) | Self-Hosted`**, with **Cloud selected by default** (internal tests run on cloud). Both are the same backend and protocol — the choice only sets the endpoint.
   - **Cloud** — fixed endpoint (the build default; `https://api.simsli.app` in release, not user-editable). Paid cloud sync, currently **invite-only closed beta**: a static note states this unambiguously. Signing in is attemptable; the server rejects non-invited emails with **HTTP 403** (allowlist / registration closed) and the client maps that status code to a friendly invite-only message. `registration_open` from server-info is shown in the self-hosted probe result.
   - **Self-Hosted** — user-provided endpoint with an on-demand health probe (online status/latency, server/API version, registration state) plus a link to the documentation (DOCS-1; README.md placeholder) and messaging aimed at self-hosters. A sign-in attempt probes first; an unreachable URL never becomes the active endpoint.
@@ -224,6 +226,11 @@ Lightweight companion app for Wear OS smartwatches designed as a satellite displ
 ### 3.15 Documentation (DOCS)
 
 - **DOCS-1 GitHub Pages documentation 📋 v1** — project documentation deployed to GitHub Pages; the link target of the Self-Hosted option in the hosting choice (AUTH-5). Until then, the project's `README.md` serves as the placeholder link target in v0.1.
+
+### 3.16 MCP & Agent Access (MCP)
+
+- **MCP-1 Remote MCP server with OAuth 2.1 📋 v1** — Streamable HTTP `/mcp` endpoint mounted alongside the REST API, sharing the server's `Service` layer and `realtime.Hub` notifications. Agents authenticate via OAuth 2.1 (Authorization Code + PKCE, discovery metadata, dynamic client registration) using the user's server login (passkey or magic link).
+- **MCP-2 Agent action audit log 📋 v1** — every action/tool call performed by an agent through MCP must be persisted in an audit log/history together with the authenticated user (`user_id`), the OAuth client/agent identity, household (`household_id`), action/tool name, relevant parameters/target entity, timestamp, and outcome (success/error). Household members can inspect what an agent changed on their behalf.
 
 ## 4. Data model delta (what this spec adds)
 
